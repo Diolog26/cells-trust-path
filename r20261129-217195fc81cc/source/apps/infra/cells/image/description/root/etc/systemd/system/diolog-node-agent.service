@@ -1,0 +1,13 @@
+[Unit]
+Requires=diolog-node-role.service
+After=diolog-node-role.service
+ConditionPathExists=/run/diolog/node-role/node
+Description=Diolog cell: apply the cell's signed settings to the image's charts
+Documentation=file:///usr/local/sbin/diolog-node-agent
+Requires=diolog-node-bind.service diolog-node-storage.service diolog-node-secrets.service
+After=diolog-node-bind.service diolog-node-storage.service diolog-node-secrets.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/diolog-node-agent apply

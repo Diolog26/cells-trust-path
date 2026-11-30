@@ -1,0 +1,47 @@
+[Unit]
+Description=Diolog cell: the company's master-key holder on the host, before any data volume and with no Kubernetes
+Documentation=file:///usr/local/sbin/diolog-holder-root https://github.com/Diolog26/diolog-genai/blob/staging/docs/decisions/2026-11-30-cells-keeper.html
+Requires=diolog-node-role.service diolog-node-bind.service diolog-holder-inputs.service
+After=diolog-node-role.service diolog-node-bind.service diolog-holder-inputs.service network-online.target
+Wants=network-online.target
+Before=diolog-node-data.service diolog-node-secrets.service
+# On either role, only when the company holds its own key (diolog-node-agent holder-inputs writes the marker).
+ConditionPathExists=/run/diolog/held
+
+[Service]
+# Outside the root: the broker's image, unpacked once a boot. Its inputs come from diolog-holder-inputs.
+ExecStartPre=+/usr/local/sbin/diolog-holder-root
+RootDirectory=/run/diolog/holder-root
+MountAPIVFS=yes
+BindReadOnlyPaths=/run/diolog/broker:/run/diolog-broker /etc/resolv.conf
+# The node's data-key socket (none on the keeper), the only place the holder writes.
+BindPaths=-/run/diolog/holder
+ReadOnlyPaths=/
+ReadWritePaths=-/run/diolog/holder
+PrivateTmp=yes
+WorkingDirectory=/app
+EnvironmentFile=/run/diolog/holder.env
+Environment=NODE_ENV=production CONTENT_KEY_CUSTODY=held HANDOFF_PORT=8444 RECOVERY_PORT=8445
+Environment=BINDING_FILE=/run/diolog-broker/binding.json TRUST_STATEMENT_FILE=/run/diolog-broker/trust-statement.json
+ExecStart=/usr/local/bin/node --import tsx src/holder.ts
+# The TPM is the only device; nothing else of the host's is reachable or changeable.
+DevicePolicy=closed
+DeviceAllow=/dev/tpmrm0 rw
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+LockPersonality=yes
+Restart=always
+RestartSec=30s
+
+[Install]
+WantedBy=multi-user.target

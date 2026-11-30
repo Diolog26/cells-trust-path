@@ -1,0 +1,7 @@
+# A sealed node pulls nothing: every image it runs is in the measured image (diolog-k3s loads them at boot). Every
+# registry is mirrored to an address that cannot answer, and diolog-k3s turns off the fall-back to the real registry,
+# so a pod naming an image the node does not already hold fails rather than fetch it.
+mirrors:
+  "*":
+    endpoint:
+      - "https://127.0.0.1:1"

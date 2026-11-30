@@ -1,0 +1,357 @@
+#!/usr/bin/python3 -I
+"""Binds a sealed cell node to its company before anything else on it runs (docs/decisions/2026-11-28-cells-trust-bootstrap.html).
+
+Every company runs the same image, so the image alone cannot say which company a node serves. This step reads the
+company's signed binding from the instance's user data (its account, cell, content key, settings-signing key, and the
+company's own identity provider that private content needs a sign-in at, docs/decisions/2026-11-28-cells-signin.html),
+checks it is signed by the settings key it names, and extends a hash of it into PCR15 once, before k3s starts
+or anything calls KMS. The company's acceptor computes the same PCR15 from the company's own binding and pins it in the
+content key's policy beside the release's PCR4 and PCR12, so a node bound any other way never gets the company's key.
+
+It refuses, and k3s with it, when the binding is missing, malformed or wrongly signed, when PCR15 is not zero before the
+extension (something else extended it), or when PCR15 does not read back as computed afterwards. The verified binding is
+written to /run/diolog/binding.json, where the node agent reads which signer its trust-bearing settings must carry.
+
+PCR15 is extended in every SHA-256 and SHA-384 bank the TPM has allocated, with that bank's own hash, so the acceptor
+can pin whichever bank the release's PCR4 is reported in. Standard library only, plus tpm2-tools and openssl.
+"""
+import base64
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+CONTEXT = b"diolog-binding-v1:"
+# The global plane's query node serves no company and receives no key, so its binding is one fixed value: its PCR15
+# says only that this boot is the query role, and the image pins that PCR15 (usr/share/diolog/query-pcr15) for every
+# cell to check (decision 2026-11-30-cells-query-channel). It carries no signature, because there is nothing to sign
+# for: whoever boots one gets a query node that keeps nothing and opens only look-ups sealed to its own key.
+QUERY_BINDING = {"v": "q1", "role": "query"}
+CONTEXT_QUERY = b"diolog-binding-query-v1:"
+PCR = 15
+BANKS = {"sha256": hashlib.sha256, "sha384": hashlib.sha384}
+KMS_KEY_ARN = r"arn:aws:kms:[a-z0-9-]+:(\d{12}):key/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+FIELDS = {
+    "v": r"1",
+    "account": r"\d{12}",
+    "cell": r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?",
+    "contentKey": KMS_KEY_ARN,
+    "settingsKey": KMS_KEY_ARN,
+    "settingsPublicKey": r"[A-Za-z0-9+/]{100,400}={0,2}",
+    # The company's own identity provider: its issuer (tenant-specific for Entra, Okta and Cognito), the cell's client id
+    # there (the audience an ID token must carry), and for Google, whose issuer is shared, the company's hosted domain.
+    "idpIssuer": r"https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?",
+    "idpClientId": r"[A-Za-z0-9._-]{8,128}",
+    "idpHostedDomain": r"(([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})?",
+    # The company's acceptor, in its own account: the node asks it which countersigned trust set is current.
+    "acceptorUrl": r"https://[a-z0-9]{20,64}\.lambda-url\.[a-z0-9-]+\.on\.aws/",
+}
+GOOGLE = "https://accounts.google.com"
+# Binding v2, for a company that holds its own key with no AWS account (docs/decisions/2026-11-30-cells-held-binding.html):
+# the founding admin roster (each admin's P-256 device keys) in place of the account, its KMS keys and its acceptor.
+CONTEXT_V2 = b"diolog-binding-v2:"
+FIELDS_V2 = {"v", "cell", "admins", "idpIssuer", "idpClientId", "idpHostedDomain", "releaseFallbackHours"}
+ROSTER_ID = r"[a-z0-9][a-z0-9-]{0,39}"
+
+
+class Refused(Exception):
+    pass
+
+
+def p256(public_key_b64, what):
+    """A base64 SPKI public key on P-256, or a refusal."""
+    try:
+        der = base64.b64decode(public_key_b64, validate=True)
+    except (ValueError, TypeError):
+        raise Refused(f"{what} is not base64")
+    text = subprocess.run(["openssl", "pkey", "-pubin", "-inform", "DER", "-noout", "-text"], input=der, capture_output=True)
+    if text.returncode != 0 or ("prime256v1" not in text.stdout.decode() and "P-256" not in text.stdout.decode()):
+        raise Refused(f"{what} is not a P-256 public key")
+    return der
+
+
+def canonical_v2(binding):
+    """A v2 binding's one byte form: every object's keys sorted, no spaces, ASCII. The key broker computes the same bytes
+    (apps/key-broker/src/holding.ts canonicalJson) to start the company's trust chain from them."""
+    # The kit a company enrolled with is bound too, when it chose one (decision 2026-11-30-cells-enrolment).
+    if set(binding) not in (FIELDS_V2, FIELDS_V2 | {"kits"}):
+        raise Refused("a v2 binding must have exactly the fields " + ", ".join(sorted(FIELDS_V2)) + ", and kits when it has a kit")
+    for name, pattern in (("cell", FIELDS["cell"]), ("idpIssuer", FIELDS["idpIssuer"]), ("idpClientId", FIELDS["idpClientId"]),
+                          ("idpHostedDomain", FIELDS["idpHostedDomain"]), ("releaseFallbackHours", r"[1-9][0-9]{0,3}")):
+        if not isinstance(binding[name], str) or not re.fullmatch(pattern, binding[name], re.ASCII):
+            raise Refused(f"the binding's {name} is not valid")
+    if (binding["idpIssuer"] == GOOGLE) != bool(binding["idpHostedDomain"]):
+        raise Refused("the binding names a hosted domain exactly when its provider is Google, whose issuer every Google account shares")
+    admins = binding["admins"]
+    if not isinstance(admins, list) or not admins:
+        raise Refused("the binding names no founding admin")
+    seen = set()
+    for a in admins:
+        if not isinstance(a, dict) or set(a) != {"id", "devices"} or not isinstance(a["id"], str) or not re.fullmatch(ROSTER_ID, a["id"], re.ASCII):
+            raise Refused("the binding has an admin that is not one")
+        if a["id"] in seen:
+            raise Refused(f"the binding names admin {a['id']} twice")
+        seen.add(a["id"])
+        if not isinstance(a["devices"], list) or not a["devices"]:
+            raise Refused(f"admin {a['id']} has no device")
+        devices = set()
+        for d in a["devices"]:
+            if not isinstance(d, dict) or set(d) not in ({"id", "publicKey"}, {"id", "publicKey", "agreementKey"}) or not isinstance(d["id"], str) \
+                    or not re.fullmatch(ROSTER_ID, d["id"], re.ASCII):
+                raise Refused(f"admin {a['id']} has a device that is not one")
+            if d["id"] in devices:
+                raise Refused(f"admin {a['id']} names device {d['id']} twice")
+            devices.add(d["id"])
+            p256(d["publicKey"], f"{a['id']}/{d['id']}")
+            # The key its recovery copy is sealed to: a second key, never the signing one.
+            if "agreementKey" in d:
+                p256(d["agreementKey"], f"{a['id']}/{d['id']}'s agreement key")
+                if d["agreementKey"] == d["publicKey"]:
+                    raise Refused(f"{a['id']}/{d['id']} uses one key to sign and to agree")
+    if "kits" in binding:
+        kits = binding["kits"]
+        if not isinstance(kits, list) or not kits or len(kits) > 2:
+            raise Refused("the binding's kits are a list of one or two")
+        ids = set()
+        for k in kits:
+            if not isinstance(k, dict) or set(k) != {"id", "signingKey", "agreementKey"} or not isinstance(k["id"], str) \
+                    or not re.fullmatch(ROSTER_ID, k["id"], re.ASCII) or k["id"] in ids:
+                raise Refused("the binding has a kit that is not one")
+            ids.add(k["id"])
+            p256(k["signingKey"], f"kit {k['id']}'s signing key")
+            p256(k["agreementKey"], f"kit {k['id']}'s agreement key")
+            if k["signingKey"] == k["agreementKey"]:
+                raise Refused(f"kit {k['id']} uses one key to sign and to agree")
+    return json.dumps(binding, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+
+
+def canonical(binding):
+    """The binding's one byte form: its ten fields, keys sorted, no spaces. Every value is ASCII from FIELDS' patterns,
+    so this is also what JSON.stringify gives over the same sorted keys (the acceptor's side)."""
+    if isinstance(binding, dict) and binding.get("v") == "2":
+        return canonical_v2(binding)
+    if isinstance(binding, dict) and binding.get("v") == "q1":
+        if binding != QUERY_BINDING:
+            raise Refused("a query binding is exactly " + json.dumps(QUERY_BINDING, sort_keys=True))
+        return json.dumps(binding, sort_keys=True, separators=(",", ":")).encode("ascii")
+    if not isinstance(binding, dict) or set(binding) != set(FIELDS):
+        raise Refused("the binding must have exactly the fields " + ", ".join(sorted(FIELDS)))
+    for name, pattern in FIELDS.items():
+        value = binding[name]
+        if not isinstance(value, str) or not re.fullmatch(pattern, value, re.ASCII):
+            raise Refused(f"the binding's {name} is not valid")
+    for name in ("contentKey", "settingsKey"):
+        if re.fullmatch(KMS_KEY_ARN, binding[name], re.ASCII).group(1) != binding["account"]:
+            raise Refused(f"the binding's {name} is not in the company's account {binding['account']}")
+    if (binding["idpIssuer"] == GOOGLE) != bool(binding["idpHostedDomain"]):
+        raise Refused("the binding names a hosted domain exactly when its provider is Google, whose issuer every Google account shares")
+    return json.dumps(binding, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+
+
+def message(binding):
+    """What the settings key (v1) or the founding devices (v2) sign, and what PCR15 measures."""
+    v = binding.get("v") if isinstance(binding, dict) else None
+    return (CONTEXT_V2 if v == "2" else CONTEXT_QUERY if v == "q1" else CONTEXT) + canonical(binding)
+
+
+def verify_founders(binding, signatures):
+    """A v2 binding is signed by at least one of its founding devices (ECDSA P-256 over SHA-256, as the Secure Enclave
+    signs). The company's app also checks PCR15 before the master key is made, so this is not the only check."""
+    if not isinstance(signatures, list) or not signatures:
+        raise Refused("a v2 binding carries its founding devices' signatures")
+    keys = {f"{a['id']}/{d['id']}": d["publicKey"] for a in binding["admins"] for d in a["devices"]}
+    with tempfile.TemporaryDirectory() as tmp:
+        msg = os.path.join(tmp, "msg")
+        with open(msg, "wb") as f:
+            f.write(message(binding))
+        for sig in signatures:
+            if not isinstance(sig, dict) or set(sig) != {"device", "signature"} or sig.get("device") not in keys:
+                continue
+            try:
+                raw = base64.b64decode(sig["signature"], validate=True)
+            except (ValueError, TypeError):
+                continue
+            key = os.path.join(tmp, "key.der")
+            with open(key, "wb") as f:
+                f.write(base64.b64decode(keys[sig["device"]]))
+            with open(os.path.join(tmp, "sig"), "wb") as f:
+                f.write(raw)
+            if subprocess.run(["openssl", "dgst", "-sha256", "-verify", key, "-keyform", "DER", "-signature", os.path.join(tmp, "sig"), msg],
+                              capture_output=True).returncode == 0:
+                return
+    raise Refused("the binding is not signed by any of its founding devices")
+
+
+def expected_pcr(bank, binding):
+    """PCR15 after one extension from zero: H(zeros || H(message)), the TPM's extend in that bank."""
+    h = BANKS[bank]
+    digest = h(message(binding)).digest()
+    return h(bytes(len(digest)) + digest).digest()
+
+
+def run(args, **kw):
+    return subprocess.run(args, check=True, capture_output=True, **kw)
+
+
+def verify_signature(binding, signature_b64):
+    """The binding is signed by the settings key it names (ECDSA P-384 over SHA-384, as KMS signs ECC_NIST_P384)."""
+    try:
+        signature = base64.b64decode(signature_b64, validate=True)
+        der = base64.b64decode(binding["settingsPublicKey"], validate=True)
+    except (ValueError, TypeError):
+        raise Refused("the binding's signature or public key is not base64")
+    pem = "-----BEGIN PUBLIC KEY-----\n" + "\n".join(
+        base64.b64encode(der).decode()[i:i + 64] for i in range(0, len(base64.b64encode(der)), 64)) + "\n-----END PUBLIC KEY-----\n"
+    with tempfile.TemporaryDirectory() as d:
+        paths = {n: os.path.join(d, n) for n in ("key.pem", "sig.der", "msg")}
+        with open(paths["key.pem"], "w") as f:
+            f.write(pem)
+        with open(paths["sig.der"], "wb") as f:
+            f.write(signature)
+        with open(paths["msg"], "wb") as f:
+            f.write(message(binding))
+        try:
+            text = run(["openssl", "pkey", "-pubin", "-in", paths["key.pem"], "-noout", "-text"]).stdout.decode()
+        except subprocess.CalledProcessError:
+            raise Refused("the binding's settings public key is not a public key")
+        if "secp384r1" not in text and "P-384" not in text:
+            raise Refused("the binding's settings key is not an ECC P-384 key")
+        verified = subprocess.run(["openssl", "dgst", "-sha384", "-verify", paths["key.pem"], "-signature", paths["sig.der"], paths["msg"]],
+                                  capture_output=True)
+        if verified.returncode != 0:
+            raise Refused("the binding is not signed by the settings key it names")
+
+
+def user_data(base, deadline_s=120):
+    """The instance's user data over IMDSv2. Early in boot the service may not answer yet, so it is retried until the
+    deadline; a 404 (no user data) is final."""
+    end = time.monotonic() + deadline_s
+    last = None
+    while time.monotonic() < end:
+        try:
+            token_req = urllib.request.Request(base + "/latest/api/token", method="PUT", headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"})
+            with urllib.request.urlopen(token_req, timeout=5) as r:
+                token = r.read().decode()
+            data_req = urllib.request.Request(base + "/latest/user-data", headers={"X-aws-ec2-metadata-token": token})
+            with urllib.request.urlopen(data_req, timeout=5) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                raise Refused("the instance has no user data, so no binding")
+            last = e
+        except (urllib.error.URLError, OSError) as e:
+            last = e
+        time.sleep(2)
+    raise Refused(f"the instance metadata service did not answer: {last}")
+
+
+def allocated_banks():
+    out = run(["tpm2_getcap", "pcrs"]).stdout.decode()
+    banks = []
+    for name, pcrs in re.findall(r"-\s*(sha256|sha384)\s*:\s*\[([^\]]*)\]", out):
+        if str(PCR) in [p.strip() for p in pcrs.split(",")]:
+            banks.append(name)
+    if not banks:
+        raise Refused("the TPM has no SHA-256 or SHA-384 bank with PCR15")
+    return banks
+
+
+def read_pcr(bank):
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, "pcr.bin")
+        run(["tpm2_pcrread", "-o", out, f"{bank}:{PCR}"])
+        with open(out, "rb") as f:
+            return f.read()
+
+
+def bind(imds, run_dir):
+    raw = user_data(imds)
+    try:
+        doc = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        raise Refused("the user data is not the binding's JSON")
+    # The role came from the instance type (diolog-node-role); the binding must be the role's kind, so a company's node
+    # never measures the query binding and the query node never measures a company's.
+    try:
+        with open(os.path.join(run_dir, "node-role", "role")) as f:
+            role = f.read().strip()
+    except OSError:
+        raise Refused("the node's role is not decided")
+    is_query = isinstance(doc, dict) and isinstance(doc.get("binding"), dict) and doc["binding"].get("v") == "q1"
+    if (role == "query") != is_query:
+        raise Refused("the query node is bound only by the query binding, and only the query node is")
+    if is_query:
+        if set(doc) != {"binding"}:
+            raise Refused("a query node's user data is {binding} and nothing else")
+        binding = doc["binding"]
+        canonical(binding)
+    elif isinstance(doc, dict) and isinstance(doc.get("binding"), dict) and doc["binding"].get("v") == "2":
+        if set(doc) != {"binding", "signatures"}:
+            raise Refused("a v2 user data must be {binding, signatures} and nothing else")
+        binding = doc["binding"]
+        canonical(binding)
+        verify_founders(binding, doc["signatures"])
+    else:
+        if not isinstance(doc, dict) or set(doc) != {"binding", "signature"} or not isinstance(doc["signature"], str):
+            raise Refused("the user data must be {binding, signature} and nothing else")
+        binding = doc["binding"]
+        canonical(binding)
+        verify_signature(binding, doc["signature"])
+
+    banks = allocated_banks()
+    for bank in banks:
+        if read_pcr(bank) != bytes(BANKS[bank]().digest_size):
+            raise Refused(f"PCR15 in the {bank} bank is not zero before binding: something else has extended it")
+    run(["tpm2_pcrextend", f"{PCR}:" + ",".join(f"{b}={BANKS[b](message(binding)).hexdigest()}" for b in banks)])
+    pcrs = {}
+    for bank in banks:
+        got, want = read_pcr(bank), expected_pcr(bank, binding)
+        if got != want:
+            raise Refused(f"PCR15 in the {bank} bank reads {got.hex()} after binding, not {want.hex()}")
+        pcrs[bank] = got.hex()
+
+    os.makedirs(run_dir, mode=0o755, exist_ok=True)
+    path = os.path.join(run_dir, "binding.json")
+    with open(path + ".tmp", "w") as f:
+        json.dump({"binding": binding, "pcr15": pcrs}, f, sort_keys=True)
+    os.chmod(path + ".tmp", 0o644)
+    os.replace(path + ".tmp", path)
+    return binding, pcrs
+
+
+def main(argv):
+    if len(argv) == 3 and argv[1] == "--expected-pcr15":
+        # For the release tooling and the tests: the PCR15 values a binding produces, from a file.
+        with open(argv[2]) as f:
+            binding = json.load(f)
+        print(json.dumps({bank: expected_pcr(bank, binding).hex() for bank in BANKS}, sort_keys=True))
+        return 0
+    if len(argv) != 1:
+        print("usage: diolog-node-bind | diolog-node-bind --expected-pcr15 <binding.json>", file=sys.stderr)
+        return 2
+    os.environ.setdefault("TPM2TOOLS_TCTI", "device:/dev/tpmrm0")
+    try:
+        binding, pcrs = bind(os.environ.get("DIOLOG_IMDS_URL", "http://169.254.169.254"), os.environ.get("DIOLOG_RUN_DIR", "/run/diolog"))
+    except Refused as e:
+        print(f"diolog-node-bind: refusing to bind this node: {e}", file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as e:
+        print(f"diolog-node-bind: {e.cmd[0]} failed: {e.stderr.decode(errors='replace').strip()}", file=sys.stderr)
+        return 1
+    if binding.get("v") == "q1":
+        print("diolog-node-bind: bound as the query node; PCR15 " + ", ".join(f"{b} {v}" for b, v in sorted(pcrs.items())))
+        return 0
+    owner = f"company account {binding['account']}" if binding.get("v") != "2" else f"{len(binding['admins'])} founding admins"
+    print(f"diolog-node-bind: bound to {owner}, cell {binding['cell']}; PCR15 " +
+          ", ".join(f"{b} {v}" for b, v in sorted(pcrs.items())))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

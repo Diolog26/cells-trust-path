@@ -1,0 +1,10 @@
+[Unit]
+Description=Diolog cell: refresh the host holder's trust statement and settings from the verified settings document
+Documentation=file:///usr/local/sbin/diolog-node-agent
+Requires=diolog-holder-inputs.service
+After=diolog-holder-inputs.service network-online.target
+ConditionPathExists=/run/diolog/held
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/diolog-node-agent holder-inputs

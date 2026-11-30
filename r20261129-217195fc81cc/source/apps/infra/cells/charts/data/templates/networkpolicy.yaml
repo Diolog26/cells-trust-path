@@ -1,0 +1,31 @@
+{{- $name := include "cell.name" . -}}
+# The data stores take connections only from pods labelled diolog.com.au/data-client=<cell> (the API, its scheduler
+# and its migration Job), on their data ports. A Percona replica set's policy is in mongo.yaml beside it, with its
+# members and the operator added. Enforced by any CNI that implements NetworkPolicy (k3s's does).
+{{- if eq .Values.valkey.mode "in-cell" }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-valkey
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-valkey } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { diolog.com.au/data-client: {{ .Values.cell.id | quote }} } } }]
+      ports: [{ protocol: TCP, port: 6379 }]
+{{- end }}
+{{- if eq .Values.mongo.mode "statefulset" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-mongo
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-mongo } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { diolog.com.au/data-client: {{ .Values.cell.id | quote }} } } }]
+      ports: [{ protocol: TCP, port: 27017 }]
+{{- end }}

@@ -1,0 +1,1495 @@
+{
+  "about": "Every environment name a sealed cell's workloads may be given (diolog-node-agent; decision 2026-11-28-cells-environment). operational and trust: in the signed settings document, trust countersigned by the company. cell-secret: generated on the node (diolog-node-secrets) from cellSecrets. diolog-secret: from /diolog-cell-<cell>/secrets/<image>/<name> in SSM, checked against the document's digest. fixed: set to value, or left unset when value is null. Names the charts set are not here, nor those the image's Dockerfile sets or the platform sets (platform). unset: names the code reads that a cell leaves unset, each with what it would turn on and why a cell does without it; move one into names to give it a class. dynamicReads: files that work out a name at run time, the names each reads, and the sha256 they were reviewed at. The image build gate (image/src/env-gate.ts) fails on a name the code reads that none of these accounts for.",
+  "cellSecrets": {
+    "acme-account": {
+      "generate": "ec-p256",
+      "why": "the ACME account key for a company's own domain (C-014): made and sealed here, so only this node can obtain a certificate for a hostname whose CAA record names its account"
+    },
+    "api-session": {
+      "generate": "random-48",
+      "why": "the API's CSRF session cookie key (SESSION_SECRET): outside development the API refuses to boot without it"
+    },
+    "auth0-session": {
+      "generate": "random-48",
+      "why": "iris-web's session cookie key"
+    },
+    "branded-template-proxy": {
+      "generate": "random-48",
+      "why": "signs the public addresses of branded templates the API serves (BRANDED_TEMPLATE_PROXY_SECRET)"
+    },
+    "cron": {
+      "generate": "random-48",
+      "why": "authenticates the cell's own scheduled calls between iris-web and the API"
+    },
+    "document-collaboration": {
+      "generate": "random-48",
+      "why": "signs and checks the API's document collaboration tickets (DOCUMENT_COLLABORATION_SECRET); in a cell only the API mints and checks them"
+    },
+    "encryption": {
+      "generate": "hex-32",
+      "why": "the API's field encryption key (64 hex digits)"
+    },
+    "global-client": {
+      "generate": "ec-p256",
+      "why": "the cell's client key for Diolog's global plane (C-015): the front door's registry pins its certificate, which Diolog signs only on this node's attestation, so only this node can publish the cell's issuer keys or write its published content"
+    },
+    "global-web-client": {
+      "generate": "ec-p256",
+      "why": "the API web pods' own client key for the front door's cell listener (decision 2026-11-29-cells-web-listener): certified on the node's attestation with OU=web and admitted on a person's connections and the portal hostnames alone, so the web pods never hold global-client"
+    },
+    "guardian-server": {
+      "generate": "ec-p256",
+      "why": "the Guardian ingress's server key (C-015): the front door reaches the cell's Guardian over mTLS to a certificate Diolog signs only on this node's attestation"
+    },
+    "identity-bff": {
+      "generate": "random-48",
+      "why": "iris-web's BFF secret to the API's identity endpoints"
+    },
+    "investor-auth": {
+      "generate": "random-48",
+      "why": "signs the investor sign-in tokens the cell issues and checks (INVESTOR_AUTH_TOKEN_SECRET)"
+    },
+    "iris-caller": {
+      "generate": "ec-p256",
+      "why": "iris-web signs Guardian callers (ES256); the API and the Iris agent verify"
+    },
+    "iris-renewal": {
+      "generate": "random-48",
+      "why": "iris-web and the Iris agent renew caller tokens with it"
+    },
+    "iris-routine": {
+      "generate": "ec-p256",
+      "why": "the API signs routine tokens; the API and the worker verify"
+    },
+    "iris-service": {
+      "generate": "random-48",
+      "why": "the worker's service key to the API"
+    },
+    "iris-session-binding": {
+      "generate": "random-48",
+      "why": "iris-web binds Guardian conversations to sessions"
+    },
+    "iris-worker": {
+      "generate": "random-48",
+      "why": "the errand worker's key for its continuation tokens (apps/iris/worker/server.ts); the worker will not start without it, and nothing else holds it"
+    },
+    "jwt": {
+      "generate": "random-48",
+      "why": "signs the API's own sessions (api and iris-web)"
+    },
+    "jwt-refresh": {
+      "generate": "random-48",
+      "why": "signs the API's refresh tokens"
+    },
+    "mobile-api": {
+      "generate": "random-48",
+      "why": "the mobile apps' API key (MOBILE_API_KEY): the API refuses to boot without it, and only the cell holds it until the investor and mobile paths into a cell are decided (C-021)"
+    },
+    "mobile-investor-token": {
+      "generate": "random-48",
+      "why": "checks mobile investor tokens (MOBILE_INVESTOR_TOKEN_SECRET): the API refuses to boot without it, and only the cell holds it until the investor path into a cell is decided (C-021)"
+    },
+    "oauth-state": {
+      "generate": "random-48",
+      "why": "signs the API's OAuth state for calendar and drive connections and keys the hashes of investor app followers and phone approvals (OAUTH_STATE_SECRET)"
+    },
+    "pageindex-api-key": {
+      "generate": "random-48",
+      "why": "the key the API sends the cell's private index (PAGEINDEX_API_KEY) and the index requires (API_KEY), to open and register the company's vaults (C-024)"
+    },
+    "presentation-asset": {
+      "generate": "random-48",
+      "why": "signs generated presentation image addresses (PRESENTATION_ASSET_SIGNING_SECRET, libs/shared): the API and iris-web share it, nothing outside the cell holds it"
+    },
+    "presentation-audience": {
+      "generate": "random-48",
+      "why": "the API's key for presentation audience sessions (PRESENTATION_AUDIENCE_SECRET); outside a cell apps/web shares it, and no apps/web runs in a cell"
+    },
+    "presentation-collaboration": {
+      "generate": "random-48",
+      "why": "signs and checks the API's presentation collaboration tickets (PRESENTATION_COLLABORATION_SECRET); in a cell only the API mints and checks them"
+    },
+    "realtime-ticket": {
+      "generate": "random-48",
+      "why": "checks realtime tickets (REALTIME_TICKET_SECRET); nothing outside the cell mints one"
+    },
+    "spreadsheet-apply": {
+      "generate": "random-48",
+      "why": "signs the grant that applies a generated spreadsheet (SPREADSHEET_APPLY_SECRET); in a cell only the API"
+    },
+    "token-encryption": {
+      "generate": "base64-32",
+      "why": "encryptToken's key, 32 random bytes"
+    },
+    "verp": {
+      "generate": "random-48",
+      "why": "signs the bounce addresses of the cell's outbound mail (VERP_HMAC_SECRET); only the cell checks them"
+    },
+    "workflow-review": {
+      "generate": "random-48",
+      "why": "signs the review links the cell emails (WORKFLOW_REVIEW_TOKEN_SECRET)"
+    }
+  },
+  "images": {
+    "agent": {
+      "names": {
+        "AI_GATEWAY_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "AI_GATEWAY_PROVIDERS": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "bedrock,google",
+            "anthropic,google",
+            "bedrock",
+            "anthropic",
+            "google"
+          ]
+        },
+        "IRIS_CALLER_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-caller"
+        },
+        "IRIS_CHAT_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_ERRAND_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_LOCAL_DEV": {
+          "class": "fixed",
+          "value": null
+        },
+        "IRIS_MODEL_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_MODEL_MAX_RETRIES": {
+          "class": "operational",
+          "pattern": "[0-9]{1,9}",
+          "type": "string"
+        },
+        "IRIS_RENEWAL_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-renewal"
+        },
+        "IRIS_ROUTINE_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-routine"
+        },
+        "IRIS_SERVICE_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-service"
+        },
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": {
+          "class": "fixed",
+          "value": null
+        }
+      },
+      "secret": "cell-agent-env",
+      "values": "agentEnv",
+      "unset": {
+        "AWS_BEARER_TOKEN_BEDROCK": "Would turn on signing the agent's Bedrock calls with a long-lived Bedrock key instead of the workload role. It must stay unset: the agent signs with the cell's workload role (decision 2026-11-28-cells-workload-identity) and the cell spec refuses a Bedrock key beside one."
+      }
+    },
+    "api": {
+      "names": {
+        "AI_GATEWAY_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "AI_GATEWAY_PROVIDERS": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "bedrock,google",
+            "anthropic,google",
+            "bedrock",
+            "anthropic",
+            "google"
+          ]
+        },
+        "AUDIT_WORM_BUCKET": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "[a-z0-9][a-z0-9-]{4,61}[a-z0-9]"
+        },
+        "AUTH0_AUDIENCE": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AUTH0_CLIENT_ID": {
+          "class": "trust",
+          "pattern": "[A-Za-z0-9]{16,64}",
+          "type": "string"
+        },
+        "AUTH0_CLIENT_SECRET": {
+          "class": "diolog-secret"
+        },
+        "AUTH0_DOMAIN": {
+          "class": "trust",
+          "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+          "type": "string"
+        },
+        "AUTH0_ISSUER_BASE_URL": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AWS_S3_ACCESS_KEY_ID": {
+          "class": "fixed",
+          "value": null
+        },
+        "AWS_S3_SECRET_ACCESS_KEY": {
+          "class": "fixed",
+          "value": null
+        },
+        "AWS_SES_ACCESS_KEY_ID": {
+          "class": "fixed",
+          "value": null
+        },
+        "AWS_SES_SECRET_ACCESS_KEY": {
+          "class": "fixed",
+          "value": null
+        },
+        "AXIOM_API_TOKEN": {
+          "logs": true,
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "AXIOM_DATASETS": {
+          "logs": true,
+          "class": "trust",
+          "pattern": "[a-z0-9-]{1,64}(,[a-z0-9-]{1,64})*",
+          "type": "string"
+        },
+        "AZURE_OPENAI_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "AZURE_OPENAI_EMBEDDING_API_VERSION": {
+          "class": "operational",
+          "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}(-preview)?",
+          "type": "string"
+        },
+        "AZURE_OPENAI_EMBEDDING_DEPLOYMENT": {
+          "class": "trust",
+          "pattern": "[A-Za-z0-9._-]{1,64}",
+          "type": "string"
+        },
+        "AZURE_OPENAI_ENDPOINT": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AZURE_OPENAI_RESOURCE_NAME": {
+          "class": "trust",
+          "pattern": "[a-z0-9-]{2,64}",
+          "type": "string"
+        },
+        "B2_ACCESS_KEY_ID": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "B2_BUCKET": {
+          "class": "trust",
+          "pattern": "[a-z0-9][a-z0-9-]{4,61}[a-z0-9]",
+          "type": "string"
+        },
+        "B2_REGION": {
+          "class": "trust",
+          "pattern": "[a-z0-9-]{2,32}",
+          "type": "string"
+        },
+        "B2_S3_ENDPOINT": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "B2_SECRET_ACCESS_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "BRANDED_TEMPLATE_PROXY_SECRET": {
+          "class": "cell-secret",
+          "secret": "branded-template-proxy"
+        },
+        "CORS_ORIGINS": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(,https://[A-Za-z0-9.-]+)*",
+          "type": "string"
+        },
+        "CRON_SECRET": {
+          "class": "cell-secret",
+          "secret": "cron"
+        },
+        "DEFAULT_FROM_EMAIL": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "[A-Za-z0-9._%+-]{1,64}@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}"
+        },
+        "DOCUMENT_COLLABORATION_SECRET": {
+          "class": "cell-secret",
+          "secret": "document-collaboration"
+        },
+        "DOCUMENT_SOURCE_ALLOWED_HOSTS": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "\\*|[A-Za-z0-9*.-]+(,[A-Za-z0-9*.-]+)*",
+          "required": true
+        },
+        "ENABLE_GUARDIAN_AI": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "ENABLE_HS256_DEV": {
+          "class": "fixed",
+          "value": null
+        },
+        "ENABLE_PUSH_NOTIFICATIONS": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "ENABLE_RAG_SYSTEM": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "ENABLE_SOCIAL_MEDIA": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "ENCRYPTION_ALGORITHM": {
+          "class": "fixed",
+          "value": "aes-256-gcm"
+        },
+        "ENCRYPTION_KEY": {
+          "class": "cell-secret",
+          "secret": "encryption"
+        },
+        "FORCE_HTTPS": {
+          "class": "fixed",
+          "value": "true"
+        },
+        "FRONTEND_URL": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?",
+          "required": true
+        },
+        "IDENTITY_BFF_SECRET": {
+          "class": "cell-secret",
+          "secret": "identity-bff"
+        },
+        "INVESTOR_AUTH_TOKEN_SECRET": {
+          "class": "cell-secret",
+          "secret": "investor-auth"
+        },
+        "IRIS_CALLER_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-caller"
+        },
+        "IRIS_ROUTINE_PRIVATE_KEY": {
+          "class": "cell-secret",
+          "part": "private",
+          "secret": "iris-routine"
+        },
+        "IRIS_ROUTINE_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-routine"
+        },
+        "IRIS_SERVICE_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-service"
+        },
+        "JWT_EXPIRATION": {
+          "class": "operational",
+          "pattern": "([1-9]|[1-5][0-9])m|([1-9]|1[0-9]|2[0-4])h",
+          "type": "string"
+        },
+        "JWT_REFRESH_EXPIRATION": {
+          "class": "operational",
+          "pattern": "([1-9]|[12][0-9]|30)d",
+          "type": "string"
+        },
+        "JWT_REFRESH_SECRET": {
+          "class": "cell-secret",
+          "secret": "jwt-refresh"
+        },
+        "JWT_SECRET": {
+          "class": "cell-secret",
+          "secret": "jwt"
+        },
+        "LIGHTPANDA_PATH": {
+          "class": "fixed",
+          "value": null
+        },
+        "LINKEDIN_CLIENT_ID": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "LINKEDIN_CLIENT_SECRET": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "LOG_FORMAT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "json",
+            "pretty"
+          ]
+        },
+        "LOG_LEVEL": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "error",
+            "warn",
+            "info"
+          ]
+        },
+        "MOBILE_API_KEY": {
+          "class": "cell-secret",
+          "secret": "mobile-api"
+        },
+        "MOBILE_INVESTOR_TOKEN_SECRET": {
+          "class": "cell-secret",
+          "secret": "mobile-investor-token"
+        },
+        "MONGODB_DB_NAME": {
+          "class": "fixed",
+          "value": "diolog"
+        },
+        "MONGODB_MAX_POOL_SIZE": {
+          "class": "operational",
+          "pattern": "[0-9]{1,9}",
+          "type": "string"
+        },
+        "MONGODB_MIN_POOL_SIZE": {
+          "class": "operational",
+          "pattern": "[0-9]{1,9}",
+          "type": "string"
+        },
+        "MONGODB_TLS_ALLOW_INVALID_CERTS": {
+          "class": "fixed",
+          "value": null
+        },
+        "MONGODB_TLS_ALLOW_INVALID_HOSTNAMES": {
+          "class": "fixed",
+          "value": null
+        },
+        "MONGODB_TLS_INSECURE": {
+          "class": "fixed",
+          "value": null
+        },
+        "OAUTH_STATE_SECRET": {
+          "class": "cell-secret",
+          "secret": "oauth-state"
+        },
+        "OCR_PYTHON": {
+          "class": "fixed",
+          "value": null
+        },
+        "OUTBOUND_GUARD_REDIRECT_EMAIL": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}"
+        },
+        "PAGEINDEX_API_KEY": {
+          "class": "cell-secret",
+          "secret": "pageindex-api-key"
+        },
+        "PERPLEXITY_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "PORTAL_VIEW_KEY": {
+          "class": "diolog-secret"
+        },
+        "PRESENTATION_ASSET_SIGNING_SECRET": {
+          "class": "cell-secret",
+          "secret": "presentation-asset"
+        },
+        "PRESENTATION_AUDIENCE_SECRET": {
+          "class": "cell-secret",
+          "secret": "presentation-audience"
+        },
+        "PRESENTATION_COLLABORATION_SECRET": {
+          "class": "cell-secret",
+          "secret": "presentation-collaboration"
+        },
+        "RATE_LIMITING_DISABLED": {
+          "class": "fixed",
+          "value": null
+        },
+        "RATE_LIMIT_MAX_REQUESTS": {
+          "class": "operational",
+          "pattern": "[1-9][0-9]{0,3}|10000",
+          "type": "string"
+        },
+        "RATE_LIMIT_WINDOW_MS": {
+          "class": "operational",
+          "pattern": "[1-9][0-9]{3,6}",
+          "type": "string"
+        },
+        "REALTIME_TICKET_SECRET": {
+          "class": "cell-secret",
+          "secret": "realtime-ticket"
+        },
+        "REDDIT_CLIENT_ID": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "REDDIT_CLIENT_SECRET": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "REDDIT_PASSWORD": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "REDDIT_USERNAME": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "REDDIT_USER_AGENT": {
+          "class": "diolog-secret"
+        },
+        "REQUIRE_AUTH_IN_DEV": {
+          "class": "fixed",
+          "value": null
+        },
+        "SCRAPLING_PYTHON": {
+          "class": "fixed",
+          "value": null
+        },
+        "SEARCH_ADAPTIVE_THRESHOLDS": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_DYNAMIC_SCORING": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_ENABLE_DIVERSITY_BOOST": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_ENABLE_QUALITY_FILTERING": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_ENABLE_QUERY_EXPANSION": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_ENABLE_SYNONYM_EXPANSION": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_KEYWORD_WEIGHT": {
+          "class": "operational",
+          "pattern": "[0-9]{1,6}(\\.[0-9]{1,6})?",
+          "type": "string"
+        },
+        "SEARCH_MIN_SEMANTIC_SCORE": {
+          "class": "operational",
+          "pattern": "[0-9]{1,6}(\\.[0-9]{1,6})?",
+          "type": "string"
+        },
+        "SEARCH_SEMANTIC_WEIGHT": {
+          "class": "operational",
+          "pattern": "[0-9]{1,6}(\\.[0-9]{1,6})?",
+          "type": "string"
+        },
+        "SECURITY_HEADERS_CSP_POLICY": {
+          "class": "trust",
+          "pattern": "[ -~]{0,2048}",
+          "type": "string"
+        },
+        "SECURITY_HEADERS_HSTS_MAX_AGE": {
+          "class": "fixed",
+          "value": "31536000"
+        },
+        "SENTRY_AUTH_TOKEN": {
+          "class": "fixed",
+          "value": null
+        },
+        "SENTRY_DSN": {
+          "logs": true,
+          "class": "trust",
+          "pattern": "https://[0-9a-f]{16,64}@[A-Za-z0-9.-]+/[0-9]{1,12}",
+          "type": "string"
+        },
+        "SENTRY_ORG": {
+          "class": "operational",
+          "pattern": "[a-z0-9-]{1,64}",
+          "type": "string"
+        },
+        "SENTRY_PROJECT": {
+          "class": "operational",
+          "pattern": "[a-z0-9-]{1,64}",
+          "type": "string"
+        },
+        "SESSION_SECRET": {
+          "class": "cell-secret",
+          "secret": "api-session"
+        },
+        "SPREADSHEET_APPLY_SECRET": {
+          "class": "cell-secret",
+          "secret": "spreadsheet-apply"
+        },
+        "STUDIO_RUNNER_SECRET": {
+          "class": "fixed",
+          "value": null
+        },
+        "TOKEN_ENCRYPTION_KEY": {
+          "class": "cell-secret",
+          "secret": "token-encryption"
+        },
+        "TRUSTED_IPS": {
+          "class": "trust",
+          "pattern": "[0-9a-f.:/,]{0,512}",
+          "type": "string"
+        },
+        "TWITTER_ACCESS_TOKEN": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "TWITTER_ACCESS_TOKEN_SECRET": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "TWITTER_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "TWITTER_API_SECRET": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "TWITTER_BEARER_TOKEN": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "URL_CRAWLER_ALLOWED_HOSTS": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "\\*|[A-Za-z0-9*.-]+(,[A-Za-z0-9*.-]+)*",
+          "required": true
+        },
+        "VERP_HMAC_SECRET": {
+          "class": "cell-secret",
+          "secret": "verp"
+        },
+        "WORKFLOW_REVIEW_TOKEN_SECRET": {
+          "class": "cell-secret",
+          "secret": "workflow-review"
+        }
+      },
+      "secret": "cell-api-env",
+      "values": "apiEnv",
+      "unset": {
+        "AI_BEDROCK_DIRECT": "Would turn on calling Bedrock directly instead of through the AI gateway. Direct Bedrock here also needs a static AWS_BEARER_TOKEN_BEDROCK, which a cell never holds (workload identity only), so the API calls models through the gateway with AI_GATEWAY_PROVIDERS.",
+        "AI_CIRCUIT_BREAKER_RESET_TIME": "Would turn on how long a tripped AI provider circuit breaker stays open. A working default; a cell has no reason to retune the failover timer.",
+        "AI_CIRCUIT_BREAKER_THRESHOLD": "Would turn on how many provider failures trip the circuit breaker. A working default.",
+        "AI_DAILY_BUDGET": "Would turn on the daily spend ceiling the cost optimizer plans against. A working default, and a cell's real spend ceiling is its Bedrock profile and AWS budget rather than this advisory figure.",
+        "AI_FAILOVER_MAX_RETRIES": "Would turn on how many times a failed model call is retried. A working default.",
+        "AI_FAILOVER_RETRY_DELAY": "Would turn on the delay between model-call retries. A working default.",
+        "AI_FALLBACK_CHAIN": "Would turn on an explicit ordered list of providers to fail over through. The built-in chain stands, and a cell's provider order is already fixed by AI_GATEWAY_PROVIDERS.",
+        "AI_GATEWAY_BASE_URL": "Would turn on pointing the gateway client at another endpoint, with a mock key when no real key is set. It exists for the local mock gateway; a cell calls the real gateway.",
+        "AI_MONTHLY_BUDGET": "Would turn on the monthly spend ceiling the cost optimizer plans against. A working default; the cell's spend cap is its AWS budget.",
+        "AI_PREFERRED_PROVIDER": "Would turn on nudging the model registry towards one provider for a purpose. A working default; provider preference in a cell is AI_GATEWAY_PROVIDERS.",
+        "ALLOWED_ORIGINS": "Would turn on extra comma-separated origins added to the CORS allowlist. The cell's own origins arrive through CORS_ORIGINS and FRONTEND_URL, which are classified, so a second list would only widen it.",
+        "ALPHA_VANTAGE_API_KEY": "Would turn on alpha Vantage as a source of prices, overviews, filings and news. Public market data is the global plane's job, not a cell's.",
+        "ANNOUNCEMENT_CRON_BATCH": "Would turn on how many announcement notifications one cron pass sends. A working default.",
+        "ANNOUNCEMENT_FROM_EMAIL": "Would turn on a separate From address for announcement mail. One From address is enough in a cell, and it comes from DEFAULT_FROM_EMAIL, which this falls back to.",
+        "API_BOOT_DEBUG": "Would turn on per-step boot profiling logs. A debugging aid with a working default.",
+        "API_KEYS": "Would turn on a static list of API keys the generic API-key guard accepts. It fails closed, and a cell authenticates callers through the front door and its own classified secrets.",
+        "API_SELF_URL": "Would turn on the origin the Compliance Guardian uses to call this API back. The cell's web pods set DIOLOG_PERSISTENT_SERVER at boot and serve on PORT, and the Guardian drain stays off the scheduler, so loopback is correct.",
+        "API_URL": "Would turn on the base URL of the OAuth callbacks the API hands Google and Microsoft. Those connected-drive, Gmail and calendar flows need Diolog-owned OAuth client credentials that a cell leaves unset, so the flows never start.",
+        "API_VERSION": "Would turn on the version string in the standard response envelope. A working default on a cosmetic field.",
+        "APPROVER_DIGEST_FROM_EMAIL": "Would turn on a separate From address for the approver digest. Covered by DEFAULT_FROM_EMAIL, which this falls back to.",
+        "APP_REVIEW_EMAIL": "Would turn on suppressing investor forwards sent by Apple's App Review account. The investor app and its App Store review belong to the global plane, so no cell ever sees that account.",
+        "APP_VERSION": "Would turn on the release string Sentry tags events with. A reporting label with a working default; the image's release is already pinned by its digest.",
+        "ARCTIC_SHIFT_BASE": "Would turn on another Arctic Shift endpoint for Reddit history. A working default, and Reddit monitoring is public-source work for the global plane.",
+        "ARCTIC_SHIFT_MAX_PAGES": "Would turn on how many pages one Arctic Shift sweep walks. A working default on a global-plane fetcher.",
+        "ARCTIC_SHIFT_PAGE_SIZE": "Would turn on the page size of an Arctic Shift request. A working default on a global-plane fetcher.",
+        "ASIC_CONNECT_API_BASE_URL": "Would turn on another ASIC Connect endpoint. A working default, and the ASIC fetcher is global-plane public data.",
+        "ASIC_CONNECT_API_KEY": "Would turn on authenticated ASIC Connect lodgement reads. ASIC data belongs to the global plane, which holds that credential.",
+        "ASX_DIRECTORY_URL": "Would turn on another URL for the ASX listed-company directory file. The ASX directory is global-plane public market data; a cell never fetches it.",
+        "AUDIT_KEY_CUSTODY_ATTESTED_AT": "Would turn on the dated attestation that audit key custody was checked. It records a human check of Diolog's own key custody rather than anything the cell's code does, and the gate reports the gap loudly rather than any cell feature failing.",
+        "AUDIT_LOG_RETENTION_DAYS": "Would turn on the retention the logging config reports for audit logs. A working default that already matches the compliance horizon.",
+        "AUDIT_ONCALL_ALERT_RULE_ATTESTED_AT": "Would turn on the dated attestation that the audit on-call alert rule was checked. It records a human check of Diolog's alerting, not a cell setting, and the gate reports the gap rather than failing a feature.",
+        "AUDIT_SUPERADMIN_EMAILS": "Would turn on the allowlist for the cross-company audit viewer. It fails closed, and the cross-company viewer is staff tooling that stays on the shared deployment.",
+        "AUDIT_SUPERADMIN_PASSWORD": "Would turn on the key that signs the step-up token for the cross-company audit viewer. It fails closed on staff-only tooling a cell does not serve.",
+        "AUDIT_WORM_RETENTION_YEARS": "Would turn on the Object Lock retention each audit snapshot is written with. A working default, and the snapshot does not run until AUDIT_WORM_BUCKET is set anyway.",
+        "AUTH0_CONNECTION": "Would turn on which Auth0 database connection the API creates and authenticates users against. A working default, and a cell's people sign in through the front door and the company's own IdP rather than an Auth0 database connection.",
+        "AUTH0_NATIVE_CLIENT_ID": "Would turn on accepting a phone app's Auth0 access token as a fresh-auth audience. The mobile investor app belongs to the global plane, so no cell checks its tokens.",
+        "AUTH0_WEB_CLIENT_ID": "Would turn on a second Auth0 client id accepted as the web app's fresh-auth audience. The cell has one classified Auth0 client, so the second id adds nothing.",
+        "AWS_ACCESS_KEY_ID": "Would turn on a static AWS key for the CloudWatch log transport. A cell has no static AWS keys at all (workload identity only), and it does not ship logs to CloudWatch.",
+        "AWS_BEARER_TOKEN_BEDROCK": "Would turn on direct Bedrock calls signed with a long-lived Bedrock API key. A cell signs Bedrock calls with its workload role, and the cell spec refuses a Bedrock key beside one.",
+        "AWS_EXECUTION_ENV": "Would turn on the hosted-environment hint that makes an unset NODE_ENV fatal. The chart sets NODE_ENV explicitly, so the indicator is never consulted, and a cell is not a Lambda.",
+        "AWS_LAMBDA_FUNCTION_NAME": "Would turn on the serverless-runtime branch: no Redis module unless a Redis host is set, no scheduler registration without an opt-in, smaller caches. A cell runs no Lambda platform, and leaving it unset is what gives the pods the persistent-server paths.",
+        "AWS_S3_BUCKET": "Would turn on the S3 bucket name in the API's collected env snapshot. The cell's files go to CELL_FILES_BUCKET, which the chart sets, and this name feeds no live code path.",
+        "AWS_S3_REGION": "Would turn on the S3 region in the API's collected env snapshot. The cell's bucket region comes from the pod's AWS_REGION, and this name feeds no live code path.",
+        "AWS_SECRET_ACCESS_KEY": "Would turn on the static AWS secret paired with AWS_ACCESS_KEY_ID for CloudWatch logging. No static AWS credentials exist in a cell, and CloudWatch shipping is off.",
+        "BASIC_RATE_LIMIT_DISABLED": "Would turn on turning the basic rate-limit middleware off. Leaving it unset is what keeps rate limiting on; setting it would open the control.",
+        "BEDROCK_REGION": "Would turn on the region of the direct Bedrock provider. The direct-Bedrock path is off in the API anyway, and the default region is already the cell's.",
+        "BLOB_PRIVATE_READ_WRITE_TOKEN": "Would turn on the Vercel Blob private store's read-write token. A cell has no Vercel Blob: every company file goes through companyPut into the sealed bucket, and asking for a token there is refused by design (C-010).",
+        "BLOB_READ_WRITE_TOKEN": "Would turn on the Vercel Blob public store's read-write token. No Vercel Blob in a cell; where a path still demands this token (company-logo upload) it needs a code change to companyPut, not a token that would send company bytes to Vercel.",
+        "CACHE_CHECK_PERIOD": "Would turn on how often the in-memory cache sweeps expired entries. A working default.",
+        "CACHE_DEFAULT_TTL": "Would turn on the default cache entry lifetime. A working default.",
+        "CACHE_MAX_ITEMS": "Would turn on how many entries the cache holds. A working default.",
+        "CACHE_TTL": "Would turn on the cache-manager TTL. A working default.",
+        "CLAUDE_CODE_OAUTH_REFRESH": "Would turn on seeding the Claude Code OAuth pool with a refresh token. That pool is Diolog's own Claude Code subscription for staff tooling; a cell calls models through Bedrock and the gateway.",
+        "CLAUDE_OAUTH_ADMIN_SECRET": "Would turn on the bearer that authorises the Claude OAuth admin endpoints. It fails closed on staff tooling that stays on the shared deployment.",
+        "CLAUDE_OAUTH_ALERT_EMAIL": "Would turn on who is emailed when the Claude OAuth pool needs attention. A Diolog ops alert about Diolog's own subscription pool, which a cell does not run.",
+        "CLAUDE_PRIMARY_ACCOUNT_EMAIL": "Would turn on which Claude account the OAuth pool treats as primary. A working default on Diolog's own account pool, which a cell does not use.",
+        "CLOUDWATCH_ENABLED": "Would turn on shipping application logs to CloudWatch. The cell logs to stdout for the platform collector (LOG_TO_STDOUT, set by the chart).",
+        "CLOUDWATCH_LOG_GROUP": "Would turn on the CloudWatch log group name. CloudWatch shipping is off in a cell.",
+        "CLOUDWATCH_LOG_STREAM": "Would turn on the CloudWatch log stream name. CloudWatch shipping is off in a cell.",
+        "CORS_ALLOWED_ORIGINS": "Would turn on the origin list the security-headers middleware will echo CORS headers for. The real CORS answer comes from the Nest layer built on CORS_ORIGINS and FRONTEND_URL, both classified, and this middleware only ever adds headers, never removes them.",
+        "CRON_ALLOWLIST": "Would turn on narrowing the cron opt-in to named jobs. The cell runs its crons on the scheduler role, which is opt-in enough; an allowlist would silence the rest.",
+        "CSRF_DISABLE": "Would turn on turning CSRF protection off in production or staging. Leaving it unset is what keeps CSRF on; setting it would open the control.",
+        "CUSTOM_MODEL_LIMITS": "Would turn on overriding the per-model context limits with a JSON map. A working default; the cell runs the product's own models.",
+        "DATADOG_API_KEY": "Would turn on the Datadog log intake credential. A cell ships no telemetry to Datadog.",
+        "DATADOG_ENABLED": "Would turn on shipping logs to Datadog. The cell logs to stdout; its monitoring is the cluster's.",
+        "DATADOG_HOSTNAME": "Would turn on the host name Datadog tags logs with. Datadog shipping is off in a cell.",
+        "DATADOG_SERVICE": "Would turn on the service name Datadog tags logs with. Datadog shipping is off in a cell.",
+        "DATADOG_SOURCE": "Would turn on the source name Datadog tags logs with. Datadog shipping is off in a cell.",
+        "DATADOG_TAGS": "Would turn on extra Datadog tags. Datadog shipping is off in a cell.",
+        "DEBUG_AI": "Would turn on verbose AI tracing through aiDebug. A debugging aid; quiet is the right default for a company's cell.",
+        "DEPLOY_PRIME_URL": "Would turn on adding a Netlify preview URL to the CORS allowlist. A Netlify build variable; a cell has no preview deployments.",
+        "DEPLOY_URL": "Would turn on adding a branch-deploy URL to the CORS allowlist. A Netlify build variable; a cell has no branch deployments.",
+        "DEV_LOGIN_SECRET": "Would turn on the dev impersonation endpoints that mint a session without Auth0. It must stay unset: it is a development-only bypass of sign-in, and a cell is a production deployment of one company's data.",
+        "DIOLOG_APP_WEBHOOK_SECRET": "Would turn on the shared secret on calls to and from the investor app's backend. The investor app and its backend are the global plane's, not a cell's, and the inbound side fails closed.",
+        "DIOLOG_APP_WEBHOOK_URL": "Would turn on where the API posts follower, answer and push webhooks for the investor app. The investor app belongs to the global plane; a cell does not talk to it directly.",
+        "DIOLOG_CHAT_WEBHOOK_SECRET": "Would turn on the secret on push webhooks to the diolog-chat target. That push target is a global-plane app, so the cell registers none.",
+        "DIOLOG_CHAT_WEBHOOK_URL": "Would turn on a diolog-chat push target for mobile notifications. That app is a global-plane surface; a cell pushes nothing to it.",
+        "DIOLOG_EXPORT_API_KEY": "Would turn on authenticating calls to the diolog-export render microservice. Diolog-export is a Diolog-run service outside the cell, and sending a company's document content to it would leave the cell.",
+        "DIOLOG_EXPORT_TIMEOUT_MS": "Would turn on the ceiling on one diolog-export call. A working default on a service a cell does not call.",
+        "DIOLOG_EXPORT_URL": "Would turn on the diolog-export microservice that renders docx, pptx, xlsx, pdf and mp4. That renderer runs outside the cell, so a cell deliberately has no address for it rather than shipping company content out; the in-cell export paths are the ones that stay in the cell.",
+        "DIOLOG_PERSISTENT_SERVER": "Would turn on marking this process as a long-lived server for the cron, Guardian and loopback decisions. Main.ts sets it itself at boot on any process that calls listen, so the environment never needs to.",
+        "DIOLOG_SCHEMA_GENERATION": "Would turn on the build-time GraphQL schema generation mode, which relaxes the env and gateway checks. It is a build-only mode; a running cell wants the strict checks.",
+        "DISK_USAGE_THRESHOLD": "Would turn on the disk-usage alert threshold in the logging config. A working default, and the cluster watches node disk itself.",
+        "DOCKER_ENV": "Would turn on allowing the dev-impersonation route on a VERCEL=1 process that is really local Docker. A local-Docker marker; the cell is neither Vercel nor local Docker and keeps the dev route closed.",
+        "ELASTICSEARCH_ENABLED": "Would turn on shipping logs to Elasticsearch. The cell logs to stdout for the platform collector.",
+        "ELASTICSEARCH_HOST": "Would turn on the Elasticsearch endpoint, and in production whether the transport is added at all. No Elasticsearch in a cell.",
+        "ELASTICSEARCH_INDEX": "Would turn on the Elasticsearch index name. No Elasticsearch in a cell.",
+        "ELASTICSEARCH_LOG_LEVEL": "Would turn on the level at which logs are shipped to Elasticsearch. No Elasticsearch in a cell.",
+        "ELASTICSEARCH_PASSWORD": "Would turn on the Elasticsearch password. No Elasticsearch in a cell.",
+        "ELASTICSEARCH_USER": "Would turn on the Elasticsearch user. No Elasticsearch in a cell.",
+        "ELEVENLABS_API_KEY": "Would turn on audio transcription and the realtime dictation token. The dictation surface lives in the shared deployment's web app, not in iris-web, so nothing inside a cell calls those two endpoints.",
+        "EMAIL_ATTACHMENT_ALLOWED_HOSTS": "Would turn on extra hosts an outbound attachment may be fetched from. A cell's attachments come from its own sealed bucket through companyGet rather than a fetched URL, so no extra host is needed.",
+        "EMAIL_ATTACHMENT_MAX_BYTES": "Would turn on the per-attachment size ceiling on outbound mail. A working default, and SES has its own message ceiling.",
+        "EMAIL_EXTRACTION_THINKING_BUDGET": "Would turn on the thinking budget, and so the effort, of the email content extraction model call. A working default.",
+        "EMAIL_FORWARDING_DOMAIN": "Would turn on the base domain of the per-company forwarding subdomain addresses. A cell hands out inbound addresses on RESEND_INBOUND_DOMAIN, which the chart sets, and no value here would make a subdomain address its SES receipt rule does not match deliverable.",
+        "EMAIL_PROVIDER": "Would turn on which transport the email sender uses: smtp, resend or ses. ReadCellMailConfig forces ses in a cell whatever this says, so the name is redundant there.",
+        "ENABLE_CONNECT_EVENT_DRAIN": "Would turn on forcing the Connect event drain on or off. The cell's web pods already match that default, and the chart sets JOB_PLANE.",
+        "ENABLE_DEV_INVESTOR_MINT": "Would turn on minting an investor token without the real sign-in flow. It must stay unset: it is a development bypass of investor sign-in, and investor accounts are the global plane's anyway.",
+        "ENABLE_DISCLOSURE_CHECK_DRAIN": "Would turn on forcing the disclosure-check worker drain on or off. The cell's web pods already match that default.",
+        "ENABLE_E2E_REAL_TERMS": "Would turn on the end-to-end test path that accepts real terms documents. A test hook, and it is refused on a production NODE_ENV in any case.",
+        "ENABLE_GUARDIAN_QUEUE_DRAIN": "Would turn on forcing the Compliance Guardian queue drain on or off. The cell's web pods already drain the Guardian queue under that default; setting false would stop the cell's compliance checks.",
+        "ENABLE_NODE_COMPILE_CACHE": "Would turn on turning off Node's on-disk compile cache. The default is the faster path and failure is swallowed, so a read-only image tree costs nothing.",
+        "ENABLE_SITE_PIPELINE_RECONCILER": "Would turn on forcing the investor-site pipeline reconciler on or off. Both cell roles match that default.",
+        "ENABLE_SLIDE_ASSIST_SWEEP": "Would turn on forcing the slide-assist stale-job sweep on or off. The cell's web pods already match that default.",
+        "ENABLE_STUDIO_QUEUE_DRAIN": "Would turn on turning the studio queue drain off. The default is on, which is what a cell wants.",
+        "ENABLE_STUDIO_RUNNER_RECONCILER": "Would turn on forcing the studio local-runner reconciler on or off. Both cell roles match that default.",
+        "ENABLE_TEMPLATE_GENERATION_SWEEP": "Would turn on forcing the template-generation sweep on or off. The cell's web pods already match that default.",
+        "ERROR_LOG_RETENTION_DAYS": "Would turn on the retention the logging config reports for error logs. A working default.",
+        "ERROR_RATE_THRESHOLD": "Would turn on the error-rate alert threshold in the logging config. A working default.",
+        "FILING_BATCH_DELAY": "Would turn on the pause between filing-sync batches. A working default on a global-plane filing fetcher.",
+        "FILING_MAX_BATCH_ERRORS": "Would turn on how many batch errors stop a filing sync. A working default on a global-plane filing fetcher.",
+        "FILING_PROCESSING_DELAY": "Would turn on the pause between filings inside a batch. A working default on a global-plane filing fetcher.",
+        "FILING_SYNC_BATCH_SIZE": "Would turn on how many filings one sync batch takes. A working default on a global-plane filing fetcher.",
+        "FINNHUB_API_KEY": "Would turn on finnhub as a source of prices, overviews and news. Public market data belongs to the global plane.",
+        "FISCAL_AI_API_KEY": "Would turn on the fiscal.ai feed for filings, fundamentals and the EDGAR universe. SEC, EDGAR and fiscal market data are the global plane's work, not a cell's.",
+        "FLY_APP_NAME": "Would turn on the Fly app name in the deployment identity and the hosted-environment hint. A cell runs on Kubernetes, not Fly, so the name has no value to carry.",
+        "FLY_MACHINE_ID": "Would turn on the Fly machine id in the deployment identity and job ownership records. A cell runs on Kubernetes, where HOSTNAME is the pod and the fallbacks are correct.",
+        "FLY_MACHINE_VERSION": "Would turn on the Fly machine version in a historic-import owner record. Not a Fly deployment, and the record is complete without it.",
+        "FLY_PROCESS_GROUP": "Would turn on deriving the process role from a Fly process group (app means web, cron means scheduler). The cell names the role directly with PROCESS_ROLE, so the Fly-shaped fallback is never needed.",
+        "FLY_REGION": "Would turn on the instance id recorded on an audit snapshot day claim. A label on a claim that is already exclusive by its own lock, and the cell is not on Fly.",
+        "FRONT_DOOR_INTROSPECTION_SECRET": "Would turn on the shared deployment's front-door endpoints: token introspection, global data and the authorization server's internal calls. It is the shared deployment's side of that trust, and frontDoorRoutes refuses it outright in a cell (GLOBAL_DATA_URL or FRONT_DOOR_CELL_URL present); a cell checks front-door tokens through FRONT_DOOR_JWKS_URL instead.",
+        "FUNCTIONS_WORKER_RUNTIME": "Would turn on the Azure Functions hosted-environment hint that makes an unset NODE_ENV fatal. The chart sets NODE_ENV, and a cell is not an Azure Function.",
+        "GEMINI_API_KEY": "Would turn on the Gemini key the filing-metadata extractor validates before use. Filing metadata extraction is global-plane public-filing work; a cell's model calls go through the gateway.",
+        "GLITCHTIP_CRON_HEARTBEAT_URL": "Would turn on a heartbeat ping from the scheduler to a GlitchTip monitor. The cell's scheduler liveness is the cluster's to watch; this is Diolog's own monitor.",
+        "GMAIL_CLIENT_ID": "Would turn on google OAuth for a connected Gmail inbox, drive or calendar. It is a Diolog-owned Google OAuth client, and a company connecting its own Google account is a path the cell does not offer.",
+        "GMAIL_CLIENT_SECRET": "Would turn on the secret half of that Google OAuth client. Paired with GMAIL_CLIENT_ID, which a cell does not hold.",
+        "GMAIL_REDIRECT_URI": "Would turn on an explicit callback URI for the Gmail OAuth flow. The Gmail connect flow has no client credentials in a cell, so it never starts.",
+        "GOOGLE_AI_API_KEY": "Would turn on a direct Gemini key for announcement and filing enrichment. Those fetchers are global-plane work, and a cell reaches Gemini through the gateway when it needs it.",
+        "GOOGLE_CALENDAR_REDIRECT_URI": "Would turn on an explicit callback URI for the Google Calendar OAuth flow. Calendar connect needs the Diolog Google client a cell does not hold.",
+        "GOOGLE_DRIVE_REDIRECT_URI": "Would turn on an explicit callback URI for the Google Drive OAuth flow. Drive connect needs the Diolog Google client a cell does not hold.",
+        "GOOGLE_GENERATIVE_AI_API_KEY": "Would turn on the preferred direct Gemini key for the same enrichment paths. A cell calls Gemini through the gateway (AI_GATEWAY_PROVIDERS), not with a direct vendor key.",
+        "GRAPHQL_INTROSPECTION_ENABLED": "Would turn on graphiQL and schema introspection on a production or staging deployment. Leaving it unset is what keeps introspection closed on a company's cell.",
+        "GRAPHQL_MAX_COMPLEXITY": "Would turn on the query-complexity ceiling. A working default that already bounds a query.",
+        "GRAPHQL_MAX_DEPTH": "Would turn on the query-depth ceiling. A working default that already bounds a query.",
+        "GROK_API_KEY": "Would turn on grok as the social-monitoring model. Social monitoring of public posts is global-plane work, and ENABLE_SOCIAL_MEDIA is the classified switch for it.",
+        "HCAPTCHA_SECRET_KEY": "Would turn on the shared hCaptcha secret used when a widget has no key of its own. It fails closed, and a widget with captcha on carries the company's own key from the database.",
+        "IDENTITY_ACCOUNT_URL": "Would turn on the address of Diolog's sign-in pages used in enrolment links. Those are the authorization server's own pages, which run outside the cell; staff send the welcome mail from the shared deployment.",
+        "IDENTITY_CELL_CLIENTS": "Would turn on the OAuth clients a cell's iris-web is registered as on the authorization server. It belongs to the authorization server, which is the front door outside the cell; a cell is a client there, not the register.",
+        "IDENTITY_IRIS_CLIENT_ID": "Would turn on the Iris web client the authorization server issues tokens to. The API in a cell is not the authorization server; it verifies people's tokens through IDENTITY_JWKS_URL, which the chart sets.",
+        "IDENTITY_IRIS_CLIENT_SECRET_SHA256": "Would turn on the digest the authorization server checks the Iris client secret against. The authorization server runs outside the cell.",
+        "IDENTITY_IRIS_REDIRECT_URIS": "Would turn on the redirect URIs the authorization server allows for the Iris client. The authorization server runs outside the cell.",
+        "IDENTITY_ORIGINS": "Would turn on the WebAuthn origins the identity config accepts. Passkey enrolment happens on the authorization server's own pages outside the cell.",
+        "IDENTITY_RP_ID": "Would turn on the WebAuthn relying-party id. The relying party is the authorization server outside the cell.",
+        "IDENTITY_SIGNING_KEY": "Would turn on this process acting as the RS256-signing authorization server. A cell must not be able to mint its people's tokens: it checks them against the front door's published keys (FRONT_DOOR_JWKS_URL, IDENTITY_JWKS_URL), both set by the chart.",
+        "INCLUDE_PROCESS_METRICS": "Would turn on turning process metrics off. The default is on, which is what a cell wants.",
+        "INCLUDE_SYSTEM_METRICS": "Would turn on turning system metrics off. The default is on, which is what a cell wants.",
+        "INVESTOR_APP_STORE_URL": "Would turn on the App Store link in investor-facing mail. A working default, and the investor app belongs to the global plane.",
+        "INVESTOR_INVITE_CRON_BATCH": "Would turn on how many investor invites one cron pass sends. A working default.",
+        "INVESTOR_INVITE_FROM_EMAIL": "Would turn on a separate From address for investor invites. Covered by DEFAULT_FROM_EMAIL, which this falls back to.",
+        "INVESTOR_INVITE_REPLY_TO": "Would turn on the Reply-To on an investor invite when the company has set none. The company's own replyEmailAddress wins where it is set, and the From address is the sensible fallback.",
+        "INVESTOR_MESSAGE_CLAIM_URL": "Would turn on the claim-your-account link in a forwarded investor message. Claiming an investor account happens on the global plane, so its own address is the right one.",
+        "INVESTOR_PLAY_STORE_URL": "Would turn on the Play Store link in investor-facing mail. A working default, and the investor app belongs to the global plane.",
+        "IP_BLACKLIST": "Would turn on a deny list for the IP filter. The filter is off by construction, and the cell's network policy and front door do this work.",
+        "IP_WHITELIST": "Would turn on an allow list for the IP filter. The filter is off by construction; TRUSTED_IPS is the classified name a cell uses.",
+        "IRIS_APNS_BUNDLE_ID": "Would turn on the APNs topic Iris push is sent to. A working default, and iOS push is off in a cell for want of the key.",
+        "IRIS_APNS_KEY_ID": "Would turn on token-based APNs auth for Iris iOS push. The Iris phone app reaches Diolog through the shared deployment rather than a cell, so a cell has no devices to push to; these are Apple-team credentials that would be a diolog-secret if a cell ever pushed directly.",
+        "IRIS_APNS_PRIVATE_KEY_BASE64": "Would turn on the .p8 signing key for Iris iOS push. IOS push is not a surface a cell serves today, and this is an Apple-team key rather than a cell setting.",
+        "IRIS_APNS_TEAM_ID": "Would turn on the Apple team the APNs provider token is issued for. Paired with the APNs key, which a cell does not hold.",
+        "IRIS_FCM_SERVICE_ACCOUNT_BASE64": "Would turn on the Google service account for Iris Android push. Android push is not a surface a cell serves today, and the service account is Diolog's Firebase project rather than a cell setting.",
+        "IR_EMAIL_APPROVAL_INBOX": "Would turn on the inbox IR email addresses are approved from. A working default on a staff approval step that runs on the shared deployment.",
+        "KNOWLEDGE_PROGRESS_CALLBACK_SECRET": "Would turn on a dedicated secret for the knowledge-ingest progress callback. CRON_SECRET already authenticates that callback, so a second name adds nothing.",
+        "K_SERVICE": "Would turn on the Cloud Run hosted-environment hint that makes an unset NODE_ENV fatal. The chart sets NODE_ENV, and a cell is not Cloud Run.",
+        "LOG_API_USAGE": "Would turn on turning API-usage logging off. The default is on, which is what a cell wants.",
+        "LOG_AUTH_FAILURES": "Would turn on turning authentication-failure logging off. The default is on; setting it false would quieten a security signal.",
+        "LOG_CONSOLE_ENABLED": "Would turn on turning console logging off. The cell's logs are read from stdout, so console on is right.",
+        "LOG_CONSOLE_LEVEL": "Would turn on the console log level in the logging config block. The classified LOG_LEVEL is what the running logger reads.",
+        "LOG_DATA_ACCESS": "Would turn on logging every data access. The audit log is the record of access in a cell; this would duplicate it into application logs.",
+        "LOG_DIR": "Would turn on where file logs are written. The chart sets LOG_TO_STDOUT, so nothing writes log files in a cell.",
+        "LOG_FILE_COMPRESS": "Would turn on gzip of rotated log files. No log files in a cell.",
+        "LOG_FILE_ENABLED": "Would turn on turning file logging off in the config block. LOG_TO_STDOUT already decides this in a cell.",
+        "LOG_FILE_LEVEL": "Would turn on the level of the file transport. No log files in a cell.",
+        "LOG_MAX_FILES": "Would turn on how long rotated log files are kept. No log files in a cell.",
+        "LOG_MAX_FILE_SIZE": "Would turn on the rotation size of a log file. No log files in a cell.",
+        "LOG_RETENTION_DAYS": "Would turn on the retention the config reports for application logs. A working default.",
+        "LOG_SAMPLING_ENABLED": "Would turn on dropping a share of logs. The default keeps the whole log, which is what a company's cell wants.",
+        "LOG_SAMPLING_RATE": "Would turn on the share of logs kept when sampling is on. Sampling is off anyway.",
+        "LOG_SUSPICIOUS_ACTIVITY": "Would turn on turning suspicious-activity logging off. The default is on; setting it false would quieten a security signal.",
+        "LOG_TRANSACTIONS": "Would turn on turning transaction logging off. The default is on.",
+        "LOG_USER_ACTIONS": "Would turn on turning user-action logging off. The default is on.",
+        "LOG_VERBOSE_ERRORS": "Would turn on returning stack traces and internal detail in GraphQL errors. Leaving it unset keeps internal detail out of a cell's responses.",
+        "MAGIC_LINK_REQUEST_SECRET": "Would turn on the internal caller secret on the investor magic-link request route. It fails closed, and investor sign-in belongs to the global plane.",
+        "MARKITDOWN_API_KEY": "Would turn on authenticating the markitdown microservice conversion call. That service is handed a public blob URL, which a cell's sealed files never have, so the path is unavailable in a cell by design; a cell's documents carry the markdown made at upload.",
+        "MARKITDOWN_OCR_CONCURRENCY": "Would turn on how many pages the OCR sandbox renders at once. A working default inside the OCR sandbox.",
+        "MARKITDOWN_OCR_DPI": "Would turn on the render resolution of an OCR page. A working default inside the OCR sandbox.",
+        "MARKITDOWN_OCR_MAX_PAGES": "Would turn on how many pages of a PDF are OCR-ed. A working default inside the OCR sandbox.",
+        "MARKITDOWN_OCR_MAX_PAGE_PIXELS": "Would turn on the pixel ceiling on one rendered OCR page. A working default inside the OCR sandbox.",
+        "MARKITDOWN_SERVICE_URL": "Would turn on the markitdown microservice that converts an uploaded file to markdown. The call hands that service a public https URL of the file, which a sealed cell file never has, so a cell converts nothing through it.",
+        "MARKIT_CHARTWORKS_TOKEN": "Would turn on the Markit Chartworks access token for price series and the ASX directory. Market data and the listed-company directory are global-plane work.",
+        "MARKIT_CHART_BASE_URL": "Would turn on another Markit chart endpoint. A working default on a global-plane data source.",
+        "MARKIT_RESEARCH_BASE_URL": "Would turn on another Markit research endpoint. A working default on a global-plane data source.",
+        "MAX_ATTACHMENT_SIZE": "Would turn on the ceiling on a stored email attachment. A working default.",
+        "MEMORY_THRESHOLD": "Would turn on the megabyte threshold for a memory warning in the performance log. A working default; the pod's real limit is the chart's.",
+        "MEMORY_USAGE_THRESHOLD": "Would turn on the memory-usage alert fraction. A working default.",
+        "METRICS_ENABLED": "Would turn on turning metrics collection off. The default is on.",
+        "METRICS_INTERVAL": "Would turn on how often metrics are collected. A working default.",
+        "MICROSOFT_CALENDAR_REDIRECT_URI": "Would turn on an explicit callback URI for the Microsoft calendar OAuth flow. That flow needs the Diolog Microsoft client a cell does not hold.",
+        "MICROSOFT_DRIVE_REDIRECT_URI": "Would turn on an explicit callback URI for the Microsoft drive OAuth flow. That flow needs the Diolog Microsoft client a cell does not hold.",
+        "MIGRATION_031_ALLOW_THEME_RECONCILE": "Would turn on letting migration 031 reconcile duplicate presentation themes instead of refusing. A one-off migration guard: a new cell's database has no duplicate groups, so the migration passes with it unset.",
+        "MOBILE_INVESTOR_LEGACY_TOKENS_ALLOWED": "Would turn on accepting legacy two-part mobile investor tokens, which never expire. Leaving it unset is the stricter path, and investor tokens belong to the global plane anyway.",
+        "MOCK_RESEND_URL": "Would turn on pointing the inbound-webhook controller and inbound service at the local mock Resend. A local development stand-in; a cell receives mail through its own SES.",
+        "MONGODB_AUTH_MECHANISM": "Would turn on the Mongo auth mechanism in the collected env snapshot. The chart's MONGODB_URI carries the auth settings, so this name feeds no live path.",
+        "MONGODB_AUTH_SOURCE": "Would turn on the Mongo authSource in the collected env snapshot. The chart's MONGODB_URI already names authSource=admin.",
+        "MONGODB_CONNECTION_STRING": "Would turn on an alternative connection string for the migration-runner CLI. MONGODB_URI is the one source in a cell.",
+        "MONGODB_TLS_CA_FILE": "Would turn on the Mongo CA path in the collected env snapshot. The chart sets MONGODB_CA_FILE and puts tlsCAFile in the URI.",
+        "MONGODB_TLS_CERT_FILE": "Would turn on a client certificate path in the snapshot, and one of the security validator's optional configs. The cell's Mongo connection is password plus server TLS through the operator's CA; no client certificate is used.",
+        "MONGODB_TLS_ENABLED": "Would turn on the TLS flag in the collected env snapshot. TLS is decided by the chart's URI (tls=true), not by this name.",
+        "MONGODB_TLS_KEY_FILE": "Would turn on a client key path in the collected env snapshot. No client certificate is used for the cell's Mongo.",
+        "MORNINGSTAR_NEWS_BASE_URL": "Would turn on another Morningstar news endpoint. A working default on a global-plane news source.",
+        "MORNINGSTAR_WS_BASE_URL": "Would turn on another Morningstar web-service endpoint. A working default on a global-plane market-data source.",
+        "MORNING_BRIEFING_FROM_EMAIL": "Would turn on a separate From address for the morning briefing. Covered by DEFAULT_FROM_EMAIL, which this falls back to.",
+        "MORNING_STAR_MICRO_SERVICE_PASSWORD": "Would turn on the Morningstar micro-service credential for announcement fetching. Announcement fetching from Morningstar is global-plane work.",
+        "MORNING_STAR_MICRO_SERVICE_USERNAME": "Would turn on the Morningstar micro-service user for announcement fetching. Announcement fetching from Morningstar is global-plane work.",
+        "MORNING_STAR_WEB_SERVICE_PASSWORD": "Would turn on the Morningstar web-service credential for market data. Market data is global-plane work.",
+        "MORNING_STAR_WEB_SERVICE_USERNAME": "Would turn on the Morningstar web-service user for market data. Market data is global-plane work.",
+        "NASDAQ_LISTED_URL": "Would turn on another source for Nasdaq's symbol directory. The listed-company directory is global-plane public data.",
+        "NEWSAPI_KEY": "Would turn on newsAPI as a news source. Public news gathering is global-plane work.",
+        "NEXT_PUBLIC_APP_URL": "Would turn on a fallback web-app origin where WEB_APP_URL is unset. All twelve reads are second to WEB_APP_URL, which the cell should set; a NEXT_PUBLIC_ name also belongs to a Next build rather than the API.",
+        "NODE_COMPILE_CACHE": "Would turn on the directory Node keeps its compile cache in. A best-effort optimisation wrapped in a try; nothing fails without it.",
+        "NODE_COMPILE_CACHE_DIR": "Would turn on the same directory under the older name. A best-effort optimisation; nothing fails without it.",
+        "OCR_MEMORY_LIMIT_MB": "Would turn on the memory ceiling handed to the OCR sandbox. A working default sized for the sandbox.",
+        "OPS_PEER_REQUEST_TO": "Would turn on who is emailed about a peer-set change request. A peer-set change is a request to Diolog engineering, so its own address is the right one.",
+        "OTHER_LISTED_URL": "Would turn on another source for the non-Nasdaq listings directory. The listed-company directory is global-plane public data.",
+        "OUTLOOK_CLIENT_ID": "Would turn on microsoft OAuth for a connected Outlook inbox, drive, calendar or Teams meeting. A Diolog-owned Microsoft client; connecting a company's own Microsoft account is not a cell path.",
+        "OUTLOOK_CLIENT_SECRET": "Would turn on the secret half of that Microsoft client. Paired with OUTLOOK_CLIENT_ID, which a cell does not hold.",
+        "OUTLOOK_REDIRECT_URI": "Would turn on an explicit callback URI for the Outlook mail OAuth flow. That flow has no client credentials in a cell.",
+        "PAGEINDEX_MONGODB_URI": "Would turn on writing a moving company's encrypted vaults into the cell's private index database, as that index's own user. It belongs to one operator-run move, beside SOURCE_MONGODB_URI, not to a running pod, and the copy names it on that run.",
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": "Would turn on a specific Chromium binary for the deck CSS exemption sweep. That sweep is a development and CI script, not a path the cell's API runs.",
+        "POLYGON_API_KEY": "Would turn on polygon as a source of prices, overviews, history and news. Public market data is global-plane work.",
+        "PRESENTATION_IMAGE_VENDORS": "Would turn on which image vendors a generated presentation image may come from. A working default that is already an allowlist.",
+        "PUBLIC_PORTAL_APEX": "Would turn on the apex a listed company's public portal origin is built under. Investor portals keep diolog.app in the global plane, which is the default already.",
+        "PUBLISHED_STORE_FROM_SHARED": "Would switch on the shared deployment's publishing to the published-content store through the front door's signed internal route. A company cell publishes for its own companies through its cell listener, and the API refuses to start with this set in a cell.",
+        "RAILWAY_ENVIRONMENT": "Would turn on the Railway hosted-environment hint that makes an unset NODE_ENV fatal. The chart sets NODE_ENV, and a cell is not Railway.",
+        "RATE_LIMIT_REDIS_URL": "Would turn on a separate Redis for rate limiting, as the security validator's optional config. The cell has one Valkey through REDIS_URL, which the chart sets.",
+        "REALTIME_WS_MAX_CONNECTIONS_PER_COMPANY": "Would turn on the per-company websocket connection ceiling. A working default, and one cell serves one company.",
+        "REALTIME_WS_MAX_CONNECTIONS_PER_USER": "Would turn on the per-user websocket connection ceiling. A working default.",
+        "RECAPTCHA_SECRET_KEY": "Would turn on the shared reCAPTCHA secret used when a widget has no key of its own. It fails closed, and a widget with captcha on carries the company's own key from the database.",
+        "REDACT_SENSITIVE_DATA": "Would turn on turning log redaction off. The default redacts; setting it false would weaken it.",
+        "REDDIT_CRAWL_BUDGET_MS": "Would turn on the time budget of one Reddit delta crawl. A working default on a global-plane public-source crawler.",
+        "REDDIT_MATCH_CONCURRENCY": "Would turn on how many Reddit mention matches run at once. A working default on global-plane work.",
+        "REDDIT_MATCH_MIN_CONFIDENCE": "Would turn on the confidence gate on a Reddit mention match. A working default on global-plane work.",
+        "REDDIT_SOURCE": "Would turn on which Reddit source implementation is built. A working default on global-plane work.",
+        "REDDIT_SUBREDDITS": "Would turn on which subreddits are crawled. A working default on global-plane work.",
+        "REDDIT_WINDOW_HOURS": "Would turn on the first-crawl look-back window. A working default on global-plane work.",
+        "REDIS_CLUSTER_NODES": "Would turn on the node list for a Redis cluster cache. The cell runs a single Valkey, not a cluster.",
+        "REDIS_DB": "Would turn on the Redis database number where the URL does not name one. A working default; the chart's REDIS_URL is the one source.",
+        "REDIS_HOST": "Would turn on discrete Redis connection settings, and in the serverless branch whether RedisModule is registered at all. The chart sets REDIS_URL for the cell's Valkey, which every reader prefers.",
+        "REDIS_KEY_PREFIX": "Would turn on the key prefix on the API's Redis keys. A working default, and the cell's Valkey is its own, so no prefix is needed to keep companies apart.",
+        "REDIS_MODE": "Would turn on cluster mode for the cache. The cell runs a single Valkey.",
+        "REDIS_PASSWORD": "Would turn on the Redis password in the discrete and cluster configs. The credential travels in REDIS_URL, which the chart builds from the cell's own secret.",
+        "REDIS_PORT": "Would turn on the Redis port in the discrete config. A working default; REDIS_URL is the one source.",
+        "REDIS_USERNAME": "Would turn on the Redis username in the discrete config. REDIS_URL is the one source.",
+        "RENDER": "Would turn on the Render hosted-environment hint that makes an unset NODE_ENV fatal. The chart sets NODE_ENV, and a cell is not Render.",
+        "RESEND_ALLOW_LIVE_SEND": "Would turn on letting a non-deployed process send through the live Resend endpoint. A cell is a deployed environment and sends through SES, so the guard never needs this override.",
+        "RESEND_API_KEY": "Would turn on the Resend client for sending, inbound processing and sending-domain checks. A cell sends and receives entirely through its own SES; Resend is the shared deployment's provider.",
+        "RESEND_ATTACHMENT_ALLOWED_HOSTS": "Would turn on extra hosts an inbound Resend attachment may be fetched from. Inbound mail in a cell arrives through SES and its own bucket, not from Resend's hosts.",
+        "RESEND_BASE_URL": "Would turn on pointing the Resend SDK at another endpoint, which also switches the sender into mock mode. It exists for the local mock; a cell uses SES.",
+        "RESEND_WEBHOOK_SECRET": "Would turn on accepting Resend's signed inbound and bounce webhooks. It fails closed, and a cell takes inbound mail and bounces from its own SES queues rather than a Resend webhook.",
+        "RESPONSE_TIME_THRESHOLD": "Would turn on the response-time alert threshold. A working default.",
+        "SEARCH_AUTHORITY_WEIGHT": "Would turn on the authority weight in hybrid search scoring. A working default; the classified SEARCH_ names are the ones a cell tunes.",
+        "SEARCH_CACHE_ENABLED": "Would turn on turning the search cache off. A working default.",
+        "SEARCH_CACHE_TTL": "Would turn on how long a search result is cached. A working default.",
+        "SEARCH_ENABLE_AUTHORITY_BOOST": "Would turn on turning the authority boost off. A working default.",
+        "SEARCH_ENABLE_QUERY_REWRITING": "Would turn on turning query rewriting off. A working default.",
+        "SEARCH_ENABLE_TEMPORAL_DECAY": "Would turn on turning temporal decay off. A working default.",
+        "SEARCH_FRESHNESS_WEIGHT": "Would turn on the freshness weight in hybrid search scoring. A working default.",
+        "SEARCH_MAX_CONCURRENT": "Would turn on how many searches run at once. A working default.",
+        "SEARCH_TIMEOUT_MS": "Would turn on the search timeout. A working default.",
+        "SECURITY_AUDIT_RETENTION_SECONDS": "Would turn on the TTL on security audit log rows. A working default, and the compliance audit log has its own seven-year retention.",
+        "SECURITY_LOG_RETENTION_DAYS": "Would turn on the retention the logging config reports for security logs. A working default.",
+        "SEC_EDGAR_USER_AGENT": "Would turn on the User-Agent the EDGAR registry source identifies itself with. A working default, and SEC and EDGAR fetching is global-plane work.",
+        "SENTRY_API_BASE_URL": "Would turn on another Sentry API base for the monitor reconciler. The reconciler needs SENTRY_AUTH_TOKEN, which is fixed unset in a cell, so it never calls Sentry's API.",
+        "SENTRY_TRACES_SAMPLE_RATE": "Would turn on the Sentry trace sample rate in the logging config. A working default.",
+        "SERVICE_NAME": "Would turn on the service name stamped on structured logs. A working default; the pod and cell labels already say which deployment it is.",
+        "SESSION_TIMEOUT_MINUTES": "Would turn on the idle session timeout. A working default, and a company that wants another value has the per-user effective timeout.",
+        "SLACK_APP_ID": "Would turn on the deep link that opens Diolog's app in the company's Slack. Slack is unavailable in a cell for want of the client credentials below; it is Diolog's own Slack app, so it would be a diolog-secret if a cell served that door.",
+        "SLACK_CLIENT_ID": "Would turn on iris in the company's Slack: the install flow, the adapter and the token exchange. The Slack app is Diolog's one app and the door degrades cleanly to unavailable; serving it from a cell would need these three as diolog-secrets.",
+        "SLACK_CLIENT_SECRET": "Would turn on the secret half of that Slack app's OAuth. Paired with SLACK_CLIENT_ID; the door reports unavailable.",
+        "SLACK_REDIRECT_URI": "Would turn on an explicit Slack OAuth callback. The derived address is correct once the cell's web origin is set, and the Slack door is unavailable anyway.",
+        "SLACK_SIGNING_SECRET": "Would turn on verifying Slack's signed requests. It fails closed and the door is unavailable in a cell.",
+        "SLOW_API_THRESHOLD": "Would turn on the slow-request threshold in performance logging. A working default.",
+        "SLOW_QUERY_THRESHOLD": "Would turn on the slow-query threshold in performance logging. A working default.",
+        "SMTP_HOST": "Would turn on the SMTP server the nodemailer transport connects to. A cell sends through its own SES, so the SMTP provider is never selected.",
+        "SMTP_PASS": "Would turn on the SMTP password. A cell sends through SES.",
+        "SMTP_PORT": "Would turn on the SMTP port. A cell sends through SES.",
+        "SMTP_SECURE": "Would turn on implicit TLS on the SMTP connection. A cell sends through SES.",
+        "SMTP_USER": "Would turn on the SMTP user. A cell sends through SES.",
+        "SOURCE_MONGODB_URI": "Would turn on the database a company's data is copied from when it moves into the cell. It belongs to one operator-run move, not to a running pod, and the copy names it on that run.",
+        "STUDIO_CHANNEL_KEY": "Would turn on the key the studio dispatcher presents to the studio app. The studio app and its local runner are not part of a cell (STUDIO_RUNNER_SECRET is classified fixed unset).",
+        "STUDIO_EVENTS_TTL_DAYS": "Would turn on how long studio generation events are kept. A working default.",
+        "STUDIO_JOB_LOCK_MS": "Would turn on the worker lock duration on a studio job. A working default.",
+        "STUDIO_JOB_MAX_RUN_MS": "Would turn on the maximum run time of a studio job. A working default.",
+        "STUDIO_JOB_NO_LANE_GRACE_MS": "Would turn on how long a studio job waits with no lane before it is failed. A working default.",
+        "STUDIO_JOB_RETRY_LEASE_MS": "Would turn on the lease taken while a studio job is retried or recovered. A working default.",
+        "STUDIO_JOB_STALL_MS": "Would turn on when a studio job counts as stalled. A working default.",
+        "STUDIO_JOB_TTL_DAYS": "Would turn on how long studio jobs and their traces are kept. A working default.",
+        "STUDIO_LOCAL_RUNNER_ONLY": "Would turn on restricting studio work to a local runner. A development arrangement; a cell runs no studio runner at all.",
+        "STUDIO_MAX_JOB_LIFETIME_MS": "Would turn on the dispatcher's ceiling on one job's lifetime. A working default.",
+        "STUDIO_RUNNER_ALLOWED_COMPANY_IDS": "Would turn on which companies may use a local studio runner. No studio runner in a cell, and the cell is already one company's.",
+        "STUDIO_RUNNER_ARTIFACT_APPLY_LEASE_MS": "Would turn on the lease while a runner artifact is applied. A working default on a path a cell does not run.",
+        "STUDIO_RUNNER_ARTIFACT_BLOB_PRIVACY": "Would turn on making the runner artifact transit buffer public instead of restricted. Restricted is the safe default and the path does not run in a cell.",
+        "STUDIO_RUNNER_ARTIFACT_UPLOAD_TIMEOUT_MS": "Would turn on the timeout on a runner artifact upload. A working default on a path a cell does not run.",
+        "STUDIO_RUNNER_CLAIM_WINDOW_MS": "Would turn on how long a runner may hold a claim window. A working default on a path a cell does not run.",
+        "STUDIO_RUNNER_HEARTBEAT_TTL_MS": "Would turn on how long a runner heartbeat counts as live. A working default on a path a cell does not run.",
+        "STUDIO_URL": "Would turn on where the studio dispatcher sends generation work. The studio app is not one of the cell's images, and its runner is fixed off, so a cell dispatches no studio work.",
+        "STUDIO_WATCHDOG_MS": "Would turn on the dispatcher's watchdog interval. A working default.",
+        "SUPPORT_WEBHOOK_SECRET": "Would turn on accepting signed support-ticket webhooks into the inbox. It fails closed by design, and a cell takes no third-party support webhooks.",
+        "SURVEY_INVITE_CRON_BATCH": "Would turn on how many survey invites one cron pass sends. A working default.",
+        "SURVEY_INVITE_FROM_EMAIL": "Would turn on a separate From address for survey invites. Covered by DEFAULT_FROM_EMAIL, which this falls back to.",
+        "SURVEY_INVITE_REPLY_TO": "Would turn on the Reply-To on a survey invite when the company has set none. The company's own replyEmailAddress wins where set, and the From address is the sensible fallback.",
+        "TEAMS_APP_ID": "Would turn on iris in the company's Microsoft Teams, and the deep link that opens it. The Teams bot is Diolog's own app and the door degrades to unavailable; serving it from a cell would need these three as diolog-secrets.",
+        "TEAMS_APP_PASSWORD": "Would turn on the Teams bot's credential. Paired with TEAMS_APP_ID; the door reports unavailable.",
+        "TEAMS_APP_TENANT_ID": "Would turn on the single tenant the Teams bot is registered in. Paired with TEAMS_APP_ID; the door reports unavailable.",
+        "TEAMS_CLIENT_ID": "Would turn on connecting a Teams meeting account for Connect. A Diolog-owned Microsoft client; meeting connect is not a cell path.",
+        "TEAMS_CLIENT_SECRET": "Would turn on the secret half of that meeting client. Paired with TEAMS_CLIENT_ID.",
+        "TEAMS_REDIRECT_URI": "Would turn on an explicit callback for the Teams meeting OAuth flow. The derived address is correct, and the flow has no client credentials in a cell anyway.",
+        "TOKEN_ENCRYPTION_ACTIVE_KEY_ID": "Would turn on which key of a versioned token keyring new ciphertext is written with. The cell encrypts tokens with the single classified TOKEN_ENCRYPTION_KEY; the keyring is a rotation facility it does not use yet.",
+        "TOKEN_ENCRYPTION_KEYS": "Would turn on a versioned token-encryption keyring instead of the single key. TOKEN_ENCRYPTION_KEY is classified and sufficient; the keyring is for rotation, which a cell has not needed yet.",
+        "TRUSTED_PROXIES": "Would turn on which client addresses count as a trusted proxy. The cell counts proxy hops with TRUST_PROXY_HOPS from the chart, and the classified TRUSTED_IPS covers the rest.",
+        "URL": "Would turn on the Netlify site URL a branch-deploy origin is compared against. A Netlify build variable with no meaning in a cell.",
+        "URL_CRAWLER_LOCK_DURATION_MS": "Would turn on the worker lock on a URL crawl job. A working default.",
+        "URL_CRAWLER_MAX_FAILED_PAGES": "Would turn on how many failed pages a crawl stores. A working default.",
+        "URL_CRAWLER_MAX_HTML_CHARS": "Would turn on how much HTML is kept for extraction. A working default.",
+        "URL_CRAWLER_MAX_REDIRECTS": "Would turn on how many redirects a crawl follows. A working default that is already conservative.",
+        "URL_CRAWLER_MAX_RETRIES_ON_429": "Would turn on how many times a rate-limited crawl request is retried. A working default.",
+        "URL_CRAWLER_MAX_RUN_DURATION_MS": "Would turn on the ceiling on one crawl run. A working default.",
+        "URL_CRAWLER_REQUEST_DELAY_MS": "Would turn on a politeness delay between crawl requests. A working default.",
+        "VERCEL": "Would turn on the serverless-runtime branch across the API: no Redis module without a Redis address, no scheduler registration without an opt-in, smaller caches, a /tmp compile cache. No Vercel platform in a cell, and leaving it unset is what keeps the cron and Redis paths on.",
+        "VERCEL_BLOB_API_URL": "Would turn on another endpoint for the Vercel Blob wrapper. No Vercel Blob in a cell; company files go to the sealed bucket.",
+        "VERCEL_BLOB_PRIVATE_READ_WRITE_TOKEN": "Would turn on the private Vercel Blob store's token, preferred over BLOB_PRIVATE_READ_WRITE_TOKEN. A cell has no Vercel Blob store at all (C-010).",
+        "VERCEL_BLOB_READ_WRITE_TOKEN": "Would turn on the public Vercel Blob store's token, preferred over BLOB_READ_WRITE_TOKEN. A cell has no Vercel Blob store; the paths that still want one need a code change to companyPut rather than a token.",
+        "VERCEL_DOMAINS_API_TOKEN": "Would turn on adding and verifying a portal's custom domain through Vercel's API. Portal hosting is the global plane's, and a cell holds no Vercel credential.",
+        "VERCEL_ENV": "Would turn on the Vercel environment name, which the cron guard treats as authoritative. It must stay unset: any value other than production would disable every scheduled job in the cell.",
+        "VERCEL_REGION": "Would turn on the region label in snapshot and cron-status instance ids. A label only; the claims are exclusive by their own locks.",
+        "VERCEL_TEAM_ID": "Would turn on the Vercel team the portal-domain calls are scoped to. No Vercel platform in a cell.",
+        "VERCEL_URL": "Would turn on adding this deployment's Vercel preview URL to the CORS allowlist. No Vercel deployment in a cell.",
+        "VERCEL_WEB_PROJECT_ID": "Would turn on the Vercel project the portal-domain calls add a domain to. No Vercel platform in a cell.",
+        "WEBPAGE_FETCH_ALLOWED_HOSTS": "Would turn on narrowing which hosts a page-to-markdown fetch may reach. The target is a URL the person just typed, so no enumeration covers it; the SSRF control is resolveSafeOutboundUrl, not this list.",
+        "WEBPAGE_FETCH_MAX_REDIRECTS": "Would turn on how many redirects a page fetch follows. A working default.",
+        "WELCOME_EMAIL_ASSETS_BASE": "Would turn on where the welcome email's images are loaded from. Those are Diolog's own brand assets on a public host, and the welcome mail is sent by staff from the shared deployment.",
+        "XAI_API_KEY": "Would turn on the xAI key for social monitoring where GROK_API_KEY is unset. Social monitoring of public posts is global-plane work.",
+        "ZOOM_CLIENT_ID": "Would turn on connecting a Zoom account for Connect meetings. A Diolog-owned Zoom app; meeting connect is not a cell path.",
+        "ZOOM_CLIENT_SECRET": "Would turn on the secret half of that Zoom app. Paired with ZOOM_CLIENT_ID.",
+        "ZOOM_REDIRECT_URI": "Would turn on an explicit callback for the Zoom OAuth flow. The derived address is correct, and the flow has no client credentials in a cell.",
+        "ZOOM_WEBHOOK_SECRET_TOKEN": "Would turn on the Zoom webhook endpoint and its signature check. It fails closed, and a cell takes no Zoom webhooks.",
+        "PUBLISHED_STORE_FRONT_DOOR": "Would give the shared deployment's publishing the front door's public address without FRONT_DOOR_ISSUER, which switches on the rest of running behind the front door; a company cell publishes through its cell listener.",
+        "INVESTOR_SIDE_FROM_SHARED": "Would switch on the shared deployment's investor-side flows through the front door (invitation notices, engagement and portal-visit pulls) beside its publishing; a company cell runs its own through its cell listener."
+      },
+      "dynamicReads": {
+        "apps/api/src/modules/inbox/services/investor-publisher.service.ts": {
+          "reads": ["CELL_COMPANY_ID", "CELL_COMPANY_IDS", "FRONT_DOOR_CELL_URL", "FRONT_DOOR_INTROSPECTION_SECRET", "FRONT_DOOR_ISSUER", "GLOBAL_DATA_URL", "PUBLISHED_STORE_FROM_SHARED", "PUBLISHED_STORE_FRONT_DOOR"],
+          "why": "passes process.env to PublisherScope (published-content/publisher-scope.ts), which reads exactly these names: whether this is a cell, and the shared deployment's backfill switch and its front door credentials",
+          "sha256": "0979231de459476d7e23139aae8a7a5e55db24dea65647e9671a5187e600f668"
+        },
+        "apps/api/src/modules/investor-auth/investor-auth.service.ts": {
+          "reads": ["CELL_COMPANY_ID", "CELL_COMPANY_IDS", "FRONT_DOOR_CELL_URL", "FRONT_DOOR_INTROSPECTION_SECRET", "FRONT_DOOR_ISSUER", "GLOBAL_DATA_URL", "PUBLISHED_STORE_FROM_SHARED", "PUBLISHED_STORE_FRONT_DOOR"],
+          "why": "passes process.env to PublisherScope (published-content/publisher-scope.ts), which reads exactly these names: whether this is a cell, and the shared deployment's backfill switch and its front door credentials",
+          "sha256": "78ac670eba31f9fc48e1f4b16899099079524e3d215bcd73addd9accf2ce9ee3"
+        },
+        "apps/api/src/modules/investor-auth/investor-invitation-sync.service.ts": {
+          "reads": ["CELL_COMPANY_ID", "CELL_COMPANY_IDS", "FRONT_DOOR_CELL_URL", "FRONT_DOOR_INTROSPECTION_SECRET", "FRONT_DOOR_ISSUER", "GLOBAL_DATA_URL", "INVESTOR_SIDE_FROM_SHARED", "PUBLISHED_STORE_FROM_SHARED", "PUBLISHED_STORE_FRONT_DOOR"],
+          "why": "passes process.env to PublisherScope (published-content/publisher-scope.ts), which reads exactly these names: whether this is a cell, and the shared deployment's backfill switch and its front door credentials",
+          "sha256": "382bf7224f7acbc09cfc6453f14536a10d8c532f069f6e509d0c025540e466b6"
+        },
+        "apps/api/src/testing/module-graph/module-graph-harness.ts": {
+          "reads": [],
+          "why": "a test harness's applyBootEnv saves and restores the names it sets for a spec (BOOT_ENV); a cell never calls it",
+          "sha256": "2ba0bf63aa15d1ce272d863ad070788f46de15551cde61d64803e925af44afab"
+        },
+        "libs/shared/src/config/env.validator.ts": {
+          "reads": [],
+          "why": "validates a given environment against env.schema.ts and copies its NEXT_PUBLIC_ names; nothing in the API or iris-web calls it (checked 28 Nov 2026, C-032), so a cell reads nothing through it",
+          "sha256": "c6dd7385c63c6a3ecf4c12dc891c44b86d2355d37545e5d4469fc9a4e426db71"
+        }
+      }
+    },
+    "irisWeb": {
+      "names": {
+        "AUTH0_AUDIENCE": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AUTH0_BASE_URL": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AUTH0_CLIENT_ID": {
+          "class": "trust",
+          "pattern": "[A-Za-z0-9]{16,64}",
+          "type": "string"
+        },
+        "AUTH0_CLIENT_SECRET": {
+          "class": "diolog-secret"
+        },
+        "AUTH0_DOMAIN": {
+          "class": "trust",
+          "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+          "type": "string"
+        },
+        "AUTH0_ISSUER_BASE_URL": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AUTH0_SECRET": {
+          "class": "cell-secret",
+          "secret": "auth0-session"
+        },
+        "AUTH0_SESSION_SECRET": {
+          "class": "cell-secret",
+          "secret": "auth0-session"
+        },
+        "BLOB_READ_WRITE_TOKEN": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "CRON_SECRET": {
+          "class": "cell-secret",
+          "secret": "cron"
+        },
+        "DIOLOG_WEB_ORIGIN": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "DOCKER": {
+          "class": "fixed",
+          "value": null
+        },
+        "ENABLE_HS256_DEV": {
+          "class": "fixed",
+          "value": null
+        },
+        "IDENTITY_BFF_SECRET": {
+          "class": "cell-secret",
+          "secret": "identity-bff"
+        },
+        "IDENTITY_CLIENT_SECRET": {
+          "class": "diolog-secret"
+        },
+        "IRIS_CALLER_PRIVATE_KEY": {
+          "class": "cell-secret",
+          "part": "private",
+          "secret": "iris-caller"
+        },
+        "IRIS_RENEWAL_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-renewal"
+        },
+        "IRIS_SESSION_BINDING_SECRET": {
+          "class": "cell-secret",
+          "secret": "iris-session-binding"
+        },
+        "JWT_SECRET": {
+          "class": "cell-secret",
+          "secret": "jwt"
+        },
+        "LEGACY_WEB_ORIGIN": {
+          "class": "fixed",
+          "value": null
+        },
+        "PRESENTATION_ASSET_SIGNING_SECRET": {
+          "class": "cell-secret",
+          "secret": "presentation-asset"
+        },
+        "SENTRY_AUTH_TOKEN": {
+          "class": "fixed",
+          "value": null
+        },
+        "SENTRY_ORG": {
+          "class": "operational",
+          "pattern": "[a-z0-9-]{1,64}",
+          "type": "string"
+        },
+        "SENTRY_PROJECT": {
+          "class": "operational",
+          "pattern": "[a-z0-9-]{1,64}",
+          "type": "string"
+        },
+        "SENTRY_URL": {
+          "logs": true,
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "SITE_ORIGINS": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(,https://[A-Za-z0-9.-]+)*",
+          "type": "string"
+        }
+      },
+      "secret": "cell-iris-web-env",
+      "values": "irisWebEnv",
+      "unset": {
+        "AI_BEDROCK_DIRECT": "Would turn on calling Bedrock directly instead of through the AI gateway. Iris-web imports nothing from @diolog/shared (0 import sites) and makes no model call of its own, so this is read only in library code the image carries for the build; the cell's model calls are the API's and the worker's.",
+        "AI_GATEWAY_API_KEY": "Would turn on the credential the AI gateway client sends. Iris-web makes no model calls (no streamText or generateText site in apps/iris-web); it asks the API instead.",
+        "AI_GATEWAY_BASE_URL": "Would turn on another gateway endpoint, with a mock key when no real key is set. A local mock aid, in library code iris-web does not call.",
+        "AI_GATEWAY_PROVIDERS": "Would turn on the provider order model calls are routed through. Iris-web routes no model calls; the API and the worker carry the classified value.",
+        "AWS_BEARER_TOKEN_BEDROCK": "Would turn on direct Bedrock calls signed with a long-lived key. A cell holds no static Bedrock key, and iris-web calls no model.",
+        "BEDROCK_REGION": "Would turn on the region of the direct Bedrock provider. A working default in library code iris-web does not call.",
+        "BLOB_PRIVATE_READ_WRITE_TOKEN": "Would turn on the Vercel Blob private store's token. No Vercel Blob in a cell: a browser upload goes through this app's part-upload routes to the API, which seals it into the cell's bucket.",
+        "CELL_COMPANY_ID": "Would turn on which company a cell process may open files for. Iris-web never opens the bucket: it proxies every file read and write to the API, which holds this name; the browser is told which upload path to use by the API rather than by iris-web reading the environment.",
+        "CELL_COMPANY_IDS": "Would turn on the demo cell's list of served companies. The same: iris-web opens no files itself, and the API carries this name.",
+        "CELL_FILES_BUCKET": "Would turn on the sealed bucket, and the refusal of any Vercel Blob call in a cell. Iris-web neither opens the bucket nor calls Vercel Blob on a cell path: uploads go to its own /api/company-files routes and on to the API, and the API decides which path the browser takes.",
+        "CI": "Would turn on verbose output from the Sentry build plugin. A build-time flag read in next.config.ts; the running container builds nothing.",
+        "DEBUG_AI": "Would turn on verbose AI tracing through aiDebug. A debugging aid in library code iris-web does not call.",
+        "DIOLOG_SCHEMA_GENERATION": "Would turn on the build-time schema-generation mode, which relaxes the gateway checks. A build-only mode.",
+        "MARKITDOWN_API_KEY": "Would turn on authenticating the markitdown microservice call. Iris-web converts nothing itself, and the service takes a public blob URL a cell never produces.",
+        "MARKITDOWN_SERVICE_URL": "Would turn on the markitdown microservice endpoint. Iris-web calls that library function nowhere; document conversion is the API's.",
+        "NEXT_PUBLIC_API_URL": "Would turn on an absolute API origin for browser calls. A cell's browser calls this app's own origin, which is what the empty base produces; INTERNAL_API_URL and API_URL from the chart carry the server-side addresses.",
+        "NEXT_PUBLIC_DESKTOP_API_BASE": "Would turn on forcing every call to a hosted origin, as the desktop bundle needs. It is baked into the desktop build; the cell serves the browser app.",
+        "NEXT_PUBLIC_VERCEL_ENV": "Would turn on the environment label on browser Sentry events. A Vercel build variable; the fallback is correct in a cell.",
+        "NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA": "Would turn on the release label on browser Sentry events where NEXT_PUBLIC_RELEASE is absent. The image already carries its commit as NEXT_PUBLIC_RELEASE.",
+        "PAGEINDEX_API_KEY": "Would turn on the credential on PageIndex search and ingest calls. Iris-web calls no PageIndex tool (no call site in apps/iris-web); the private index is reached through the API.",
+        "PAGEINDEX_API_URL": "Would turn on the PageIndex search endpoint. Iris-web never calls it; the API holds the index address.",
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": "Would turn on a specific Chromium binary for the deck CSS exemption sweep. A development and CI script, not a path the cell's web app runs.",
+        "PRESENTATION_IMAGE_VENDORS": "Would turn on which vendors a generated presentation image may come from. A working default, in library code iris-web does not call.",
+        "REDIS_URL": "Would turn on the Redis the shared model resolver caches its answers in. Iris-web resolves no models, and the cell's Valkey is the API's (the chart gives REDIS_URL to the API alone).",
+        "SENTRY_DSN": "Would turn on server-side error reporting from this app's Next runtimes. Error reporting is neither a feature the cell serves nor a security control, so it stays out by the same test the rest of this list uses; worth noting as a gap, since the browser does report through the Dockerfile's NEXT_PUBLIC_SENTRY_DSN and the API has SENTRY_DSN classified as trust.",
+        "SENTRY_ENVIRONMENT": "Would turn on the environment label a cell names itself with on server-side events. It is only read after SENTRY_DSN, which is unset, and the NODE_ENV fallback is a working label; the code anticipates a cell naming itself here if server reporting is ever turned on.",
+        "VERCEL_BLOB_API_URL": "Would turn on another endpoint for the Vercel Blob wrapper. No Vercel Blob in a cell.",
+        "VERCEL_BLOB_PRIVATE_READ_WRITE_TOKEN": "Would turn on the private Vercel Blob store's token, preferred over the BLOB_ name. No Vercel Blob in a cell.",
+        "VERCEL_BLOB_READ_WRITE_TOKEN": "Would turn on the public Vercel Blob store's token, preferred over BLOB_READ_WRITE_TOKEN. No Vercel Blob on a cell path; iris-web signs a Vercel upload token only off a cell, where BLOB_READ_WRITE_TOKEN is the classified name.",
+        "VERCEL_ENV": "Would turn on the environment label on server-side Sentry events where SENTRY_ENVIRONMENT is absent. A Vercel platform variable with no meaning in a cell.",
+        "VERCEL_GIT_COMMIT_SHA": "Would turn on the release label on server-side Sentry events. A Vercel build variable; the image carries its commit as NEXT_PUBLIC_RELEASE."
+      },
+      "dynamicReads": {
+        "libs/shared/src/config/env.validator.ts": {
+          "reads": [],
+          "why": "validates a given environment against env.schema.ts and copies its NEXT_PUBLIC_ names; nothing in the API or iris-web calls it (checked 28 Nov 2026, C-032), so a cell reads nothing through it",
+          "sha256": "c6dd7385c63c6a3ecf4c12dc891c44b86d2355d37545e5d4469fc9a4e426db71"
+        }
+      }
+    },
+    "pageindex": {
+      "names": {
+        "API_KEY": {
+          "class": "cell-secret",
+          "secret": "pageindex-api-key"
+        }
+      },
+      "secret": "cell-pageindex-env",
+      "values": "pageindexEnv",
+      "unset": {
+        "AI_GATEWAY_API_KEY": "Would let it call a model provider or the AI gateway directly (AI_GATEWAY_API_KEY). A private index calls only the cell's own Bedrock profile with the pod's role, and private mode refuses any other model, so it holds no provider key.",
+        "ANTHROPIC_API_KEY": "Would let it call a model provider or the AI gateway directly (ANTHROPIC_API_KEY). A private index calls only the cell's own Bedrock profile with the pod's role, and private mode refuses any other model, so it holds no provider key.",
+        "BOUNDED_CAMPAIGN_MAX_TOKENS": "Tunes the /v3 document store's ingest of large filings, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "COMPACT_CACHE_TTL_SECONDS": "Tunes the /v3 document store's compact-tree cache, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "CRON_SECRET": "Authenticates the /v3 cron routes. Private mode serves none and requires it only outside private mode (config.ts), so a cell has no cron secret for its index.",
+        "CRON_TIME_BUDGET_MS": "Tunes the /v3 document store's cron, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "CRON_WORKER_CONCURRENCY": "Tunes the /v3 document store's cron, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "DEBUG_LLM_ERRORS": "Would write a model call's full error to the log, which can quote a company's words back; a cell leaves it off.",
+        "DOC_CACHE_TTL_SECONDS": "Tunes the /v3 document store's document cache, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "GOOGLE_GENERATIVE_AI_API_KEY": "Would let it call a model provider or the AI gateway directly (GOOGLE_GENERATIVE_AI_API_KEY). A private index calls only the cell's own Bedrock profile with the pod's role, and private mode refuses any other model, so it holds no provider key.",
+        "INGEST_LOCK_TIMEOUT_MS": "Tunes the /v3 document store's ingest lease, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "INGEST_MAX_ATTEMPTS": "Tunes the /v3 document store's ingest retries, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "INGEST_PROGRESS_FLUSH_MS": "Tunes the /v3 document store's ingest progress, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "LOG_LEVEL": "Tunes the log level around model calls, the vault's search among them; a cell keeps the default the hosted index runs on.",
+        "MARKITDOWN_ALLOW_URL_FETCH": "Tunes the /v3 document store's converter, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "MARKITDOWN_API_KEY": "Tunes the /v3 document store's hosted converter key, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "MARKITDOWN_MAX_BUFFER_BYTES": "Tunes the /v3 document store's converter, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "MARKITDOWN_SERVICE_URL": "Tunes the /v3 document store's hosted converter, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "MAX_DOCUMENT_TOKENS": "Tunes the /v3 document store's ingest size limit, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "MIN_DOCUMENT_TOKENS": "Tunes the /v3 document store's ingest floor, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "OPENAI_API_KEY": "Would let it call a model provider or the AI gateway directly (OPENAI_API_KEY). A private index calls only the cell's own Bedrock profile with the pod's role, and private mode refuses any other model, so it holds no provider key.",
+        "PAGEINDEX_BULK_MODEL": "Tunes the /v3 document store's bulk ingest model, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_BULK_MODEL_MIN_PAGES": "Tunes the /v3 document store's bulk ingest threshold, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_CALL_LOGS": "Would log each model call in detail, which can carry a company's words into the log; a cell leaves it off.",
+        "PAGEINDEX_INGEST_BUDGET_ID": "Tunes the /v3 document store's ingest budget ledger, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_INGEST_BUDGET_TAGS": "Tunes the /v3 document store's ingest budget ledger, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_INGEST_BUDGET_USD": "Tunes the /v3 document store's ingest budget, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_INGEST_BUDGET_WAIT_MS": "Tunes the /v3 document store's ingest budget, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_INGEST_MODEL": "Tunes the /v3 document store's ingest model, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_LINKED_EVIDENCE": "Tunes the /v3 document store's verifier evidence, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_LLM_CALL_TIMEOUT_MS": "Tunes the timeout of model calls, the vault's search among them; a cell keeps the default the hosted index runs on.",
+        "PAGEINDEX_LLM_CONCURRENCY": "Tunes how many run at once of model calls, the vault's search among them; a cell keeps the default the hosted index runs on.",
+        "PAGEINDEX_LLM_DELAY_MS": "Tunes the pause between model calls, the vault's search among them; a cell keeps the default the hosted index runs on.",
+        "PAGEINDEX_LLM_MAX_RETRIES": "Tunes the retries of model calls, the vault's search among them; a cell keeps the default the hosted index runs on.",
+        "PAGEINDEX_LLM_PROVIDER": "Would route every model through the AI gateway (gateway); a private index calls Bedrock directly on the cell's profile and leaves it unset.",
+        "PAGEINDEX_LOOKUP_MODEL_GATEWAY": "Would send table-of-contents lookups to a gateway model; private mode refuses to start with it set, as a private index calls no gateway.",
+        "PAGEINDEX_PUBLIC": "Would turn on public mode, the global plane's public index, which serves everything but the vault. A cell's index runs in private mode, and the two together refuse to start.",
+        "PAGEINDEX_PUBLIC_URL": "Tunes the /v3 document store's conversion-source address, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_RASTER_MODEL": "Tunes the /v3 document store's scanned-page model, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_REFUSAL_FALLBACK_EFFORT": "Tunes the reasoning effort of the refusal fallback, a /v3 ingest step private mode does not serve; it keeps its default.",
+        "PAGEINDEX_REFUSAL_FALLBACK_PROVIDER": "Would name a provider for the refusal fallback; the chart sets that fallback to the cell's own Bedrock profile, so no provider is named.",
+        "PAGEINDEX_SEARCH_EFFORT": "Tunes the reasoning effort of model calls, the vault's search among them; a cell keeps the default the hosted index runs on.",
+        "PAGEINDEX_SLOW_CALL_MS": "Tunes the slow-call threshold of model calls, the vault's search among them; a cell keeps the default the hosted index runs on.",
+        "PAGEINDEX_STAGED_SAVE_CANARY_ID": "Tunes the /v3 document store's staged-save pilot, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_STAGE_LOGS": "Would log each ingest stage in detail, of the /v3 store private mode does not serve; a cell leaves it off.",
+        "PAGEINDEX_SUMMARY_MODEL": "Tunes the /v3 document store's summary model, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_TOC_GEN_MAX_RETRIES": "Tunes the /v3 document store's table-of-contents ingest, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_TOC_GEN_RETRY_DELAY_MS": "Tunes the /v3 document store's table-of-contents ingest, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_TREE_FAN_OUT_CONCURRENCY": "Tunes the /v3 document store's tree building, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PAGEINDEX_VERIFIER_MODEL": "Tunes the /v3 document store's verifier model, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "POLL_DEADLINE_MS": "Tunes the /v3 document store's queue drain cron, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "POLL_WORKERS": "Tunes the /v3 document store's queue drain cron, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "PRIORITISE_CLAUDE": "Would reorder providers for the gateway's fallback; private mode calls only bedrock: models on the cell's profile, so there is no provider choice to make.",
+        "REDIS_URL": "The /v3 store's cache. Private mode keeps no cache, the vault never touches Redis, and the setting is required only outside private mode, so a cell gives its index no Redis.",
+        "SEARCH_CACHE_TTL_SECONDS": "Tunes the /v3 document store's search cache, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_CANDIDATE_TIMEOUT_MS": "Tunes the /v3 document store's search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_CONTEXT_BUDGET_TOKENS": "Tunes the /v3 document store's search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_ENTRIES_BATCH": "Tunes the /v3 document store's keyword index, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_HARD_CAP": "Tunes the /v3 document store's search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_LEAF_HITS": "Tunes the /v3 document store's search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_LEXICAL_ORDERING_TIMEOUT_MS": "Tunes the /v3 document store's keyword search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_LOAD_CONCURRENCY": "Tunes the /v3 document store's search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_MAX_PROMPT_TOKENS": "Tunes the /v3 document store's search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_MAX_TOTAL_INPUT_TOKENS": "Tunes the /v3 document store's search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_PER_DOC_TOKEN_BUDGET": "Tunes the /v3 document store's search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_RANK_CONCURRENCY": "Tunes the /v3 document store's search ranking, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_REASONING_RESERVE_RATIO": "Tunes the /v3 document store's search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SEARCH_SCOPED_CANDIDATE_CAP": "Tunes the /v3 document store's search, which private mode does not serve (the cell's index answers the vault and the health check only), so it keeps its default.",
+        "SENTRY_DSN": "Would send the index's errors to Diolog's Sentry, and an error from a request can carry a company's words; a cell's index reports to its own logs only.",
+        "VERCEL": "Set by Vercel, where the hosted index runs; a cell runs its private index on its own node, so nothing sets it.",
+        "VERCEL_ENV": "Set by Vercel, where the hosted index runs; a cell runs its private index on its own node, so nothing sets it.",
+        "VERCEL_GIT_COMMIT_SHA": "Set by Vercel, where the hosted index runs; a cell runs its private index on its own node, so nothing sets it.",
+        "VERCEL_OIDC_TOKEN": "Would let it call a model provider or the AI gateway directly (VERCEL_OIDC_TOKEN). A private index calls only the cell's own Bedrock profile with the pod's role, and private mode refuses any other model, so it holds no provider key.",
+        "VERCEL_REGION": "Set by Vercel, where the hosted index runs; a cell runs its private index on its own node, so nothing sets it.",
+        "VITEST": "Set by the test runner while PageIndex's own suite runs; never in an image."
+      }
+    },
+    "worker": {
+      "names": {
+        "AI_GATEWAY_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "AI_GATEWAY_PROVIDERS": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "bedrock,google",
+            "anthropic,google",
+            "bedrock",
+            "anthropic",
+            "google"
+          ]
+        },
+        "IRIS_CALLER_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-caller"
+        },
+        "IRIS_CHAT_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_ERRAND_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_LOCAL_DEV": {
+          "class": "fixed",
+          "value": null
+        },
+        "IRIS_MODEL_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_MODEL_MAX_RETRIES": {
+          "class": "operational",
+          "pattern": "[0-9]{1,9}",
+          "type": "string"
+        },
+        "IRIS_RENEWAL_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-renewal"
+        },
+        "IRIS_ROUTINE_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-routine"
+        },
+        "IRIS_SERVICE_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-service"
+        },
+        "IRIS_WORKER_SECRET": {
+          "class": "cell-secret",
+          "secret": "iris-worker"
+        },
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": {
+          "class": "fixed",
+          "value": null
+        }
+      },
+      "secret": "cell-worker-env",
+      "values": "workerEnv",
+      "unset": {
+        "AI_BEDROCK_DIRECT": "Would turn on the agent library's direct-Bedrock mode. The worker runs Claude Code as a child with CLAUDE_CODE_USE_BEDROCK and the pod's role (claudeChildEnv), and never calls irisModel itself; the agent image, which does, has this set by its chart.",
+        "AWS_BEARER_TOKEN_BEDROCK": "Would turn on signing Bedrock with a long-lived key instead of the workload role. It must stay unset: the cell signs with its workload role, and claudeChildEnv refuses a key set beside one because a key would quietly replace the role in Claude Code.",
+        "BEDROCK_INFERENCE_PROFILE_ARN": "Would turn on routing a Claude call through the cell's own Bedrock inference profile. The worker's child is Claude Code, whose model is IRIS_WORKER_MODEL_ID from the chart; the profile is read by the agent library, which the agent image runs with the value its chart sets.",
+        "BEDROCK_REGION": "Would turn on the region of the agent library's Bedrock provider. A working default that already names the cell's region, on a code path the worker does not take.",
+        "IRIS_MODEL": "Would turn on overriding the agent library's model id. The worker's model is IRIS_WORKER_MODEL_ID, set by its chart; this name belongs to the agent image, whose chart sets it to the same model."
+      }
+    }
+  },
+  "v": 1,
+  "platform": {
+    "AWS_ROLE_ARN": "the pod identity webhook (charts/addons pod-identity-webhook.yaml), in a pod whose service account names a role",
+    "AWS_WEB_IDENTITY_TOKEN_FILE": "the pod identity webhook, beside AWS_ROLE_ARN",
+    "AWS_REGION": "the pod identity webhook's --aws-default-region",
+    "AWS_DEFAULT_REGION": "the pod identity webhook's --aws-default-region",
+    "AWS_STS_REGIONAL_ENDPOINTS": "the pod identity webhook's --sts-regional-endpoint",
+    "HOSTNAME": "Kubernetes: the pod's name",
+    "HOME": "the container runtime, from the image's user",
+    "PATH": "the container runtime, from the image",
+    "NEXT_RUNTIME": "Next.js, in each server runtime it starts",
+    "NEXT_PHASE": "Next.js, during its build and server start"
+  }
+}

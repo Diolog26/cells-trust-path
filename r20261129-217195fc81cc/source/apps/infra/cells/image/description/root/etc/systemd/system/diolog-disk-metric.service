@@ -1,0 +1,12 @@
+[Unit]
+Requires=diolog-node-role.service
+After=diolog-node-role.service
+ConditionPathExists=/run/diolog/node-role/node
+Description=Diolog cell: publish how full the node's volumes are
+Documentation=file:///usr/local/sbin/diolog-disk-metric
+Requires=diolog-node-data.service
+After=diolog-node-data.service diolog-node-storage.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/diolog-disk-metric

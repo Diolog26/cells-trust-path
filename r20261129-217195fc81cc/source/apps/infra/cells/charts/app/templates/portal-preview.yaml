@@ -1,0 +1,74 @@
+{{- with .Values.hosts.preview }}
+{{- $root := $ -}}
+{{- $name := include "cell.name" $root -}}
+{{- $host := first . -}}
+{{- if gt (len .) 1 }}{{ fail "hosts.preview takes one hostname: the preview answers on exactly one" }}{{ end -}}
+{{- if ne $root.Values.api.mode "in-cell" }}{{ fail "hosts.preview needs api.mode in-cell: the preview reads the draft from the cell's own API" }}{{ end -}}
+{{- if $root.Values.ownDomain.only }}{{ fail "hosts.preview is behind the edge, and an own-domain-only cell keeps its content off it; its preview on its own domain is not built" }}{{ end -}}
+{{- if not $root.Values.hosts.web }}{{ fail "hosts.preview needs hosts.web: the console there is what frames the preview" }}{{ end -}}
+# The editor preview (decision 2026-11-29-cells-portal-editor-preview): the portal image in its preview-only mode, which
+# answers /editor-preview/<token> on this one host and every other route and host with a 404. It reads the draft the
+# token names from the cell's own API inside the cell, so a draft never leaves its cell, and only the console's own
+# origins may frame it. iris-web names this host as INVESTOR_PORTAL_RENDER_ORIGIN (iris-web.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-portal-preview
+  labels: {{- include "cell.labels" $root | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: {{ $name }}-portal-preview }
+  ports: [{ name: http, port: 3100 }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}-portal-preview
+  labels: {{- include "cell.labels" $root | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-portal-preview
+  labels: {{- include "cell.labels" $root | nindent 4 }}
+spec:
+  replicas: {{ $root.Values.portalPreview.replicas }}
+  strategy: { type: RollingUpdate, rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  selector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-portal-preview } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: {{ $name }}-portal-preview } }
+    spec:
+      serviceAccountName: {{ $name }}-portal-preview
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000 }
+      containers:
+        - name: portal
+          image: {{ required "images.portal is required with hosts.preview" $root.Values.images.portal }}
+          imagePullPolicy: {{ $root.Values.images.pullPolicy }}
+          ports: [{ containerPort: 3100 }]
+          # Its whole environment: no Secret, since it holds nothing. No published store and no investor API, so a page
+          # here reads only the draft and the cell's own values through the cell's API.
+          env:
+            - { name: NODE_ENV, value: production }
+            - { name: PORT, value: "3100" }
+            - { name: PORTAL_PREVIEW_ONLY, value: "1" }
+            - { name: PORTAL_EDITOR_PREVIEW_HOST, value: {{ $host | quote }} }
+            - { name: PORTAL_EDITOR_ORIGINS, value: {{ $origins := list }}{{ range $root.Values.hosts.web }}{{ $origins = append $origins (printf "https://%s" .) }}{{ end }}{{ join "," $origins | quote }} }
+            - { name: DIOLOG_API_URL, value: "http://{{ $name }}-api:8080" }
+          readinessProbe: { httpGet: { path: /icon.svg, port: 3100 }, periodSeconds: 10, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /icon.svg, port: 3100 }, periodSeconds: 30, failureThreshold: 3 }
+          resources: {{- toYaml $root.Values.portalPreview.resources | nindent 12 }}
+---
+# Only the ingress controller in kube-system (Traefik on k3s) reaches it, on its one port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-portal-preview
+  labels: {{- include "cell.labels" $root | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-portal-preview } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } } }]
+      ports: [{ protocol: TCP, port: 3100 }]
+{{- end }}

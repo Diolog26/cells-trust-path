@@ -1,0 +1,22 @@
+[Unit]
+Requires=diolog-node-role.service diolog-holder-inputs.service
+After=diolog-holder-inputs.service diolog-holder.service
+Wants=diolog-holder.service
+After=diolog-node-role.service
+ConditionPathExists=/run/diolog/node-role/node
+Description=Diolog cell: the data volume, under authenticated encryption keyed by the company's content key
+Documentation=file:///usr/local/sbin/diolog-node-data
+Requires=diolog-node-storage.service diolog-node-bind.service
+After=diolog-node-storage.service diolog-node-bind.service network-online.target
+Wants=network-online.target
+Before=diolog-node-secrets.service diolog-k3s.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# A first boot writes every sector's integrity tag before the volume can be used, which takes minutes on a large volume.
+TimeoutStartSec=0
+ExecStart=/usr/local/sbin/diolog-node-data
+
+[Install]
+WantedBy=multi-user.target

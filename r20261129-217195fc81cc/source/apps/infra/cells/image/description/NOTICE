@@ -1,0 +1,9 @@
+This image description is adapted from Amazon Linux's attestable-image example,
+https://github.com/amazonlinux/kiwi-image-descriptions-examples (al2023/attestable-image-example),
+Copyright Amazon.com, Inc. or its affiliates, licensed under the Apache License, Version 2.0
+(http://www.apache.org/licenses/LICENSE-2.0).
+
+Taken unchanged: add-gpg-key.sh, edit_boot_install.sh, root/etc/fstab.script,
+root/etc/chrony.d/10-disable-cmdport.conf, root/etc/systemd/system.conf.d/50-limits.conf.
+Changed: appliance.kiwi (name, description, a fixed repository snapshot, added packages) and config.sh.
+Added by Diolog: root/usr/local/sbin/diolog-node-storage, root/usr/local/sbin/diolog-k3s and their units.

@@ -1,0 +1,10 @@
+[Unit]
+Requires=diolog-node-role.service diolog-node-bind.service
+After=diolog-node-role.service diolog-node-bind.service diolog-k3s.service network-online.target
+ConditionPathExists=/run/diolog/node-role/node
+Description=Diolog cell: send the declared events in the pods' logs to the cell's log group, and nothing else
+Documentation=file:///usr/local/sbin/diolog-log-shipper
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/diolog-log-shipper

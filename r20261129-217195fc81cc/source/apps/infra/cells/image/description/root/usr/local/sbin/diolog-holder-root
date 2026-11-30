@@ -1,0 +1,114 @@
+#!/usr/bin/python3 -I
+"""Unpacks the key broker's image, which the measured image carries as /usr/share/diolog/images/key-broker.tar.zst,
+into a fresh directory under /run for diolog-holder to run from (docs/decisions/2026-11-30-cells-keeper.html). No
+container runtime runs on the keeper: systemd starts the broker in this directory as its root, with the host network
+and the TPM, so the only code that runs is the image's, unpacked from bytes dm-verity has already checked.
+
+Each layer is applied in the order the image's manifest gives, with OCI whiteouts, and refused when an entry would land
+outside the root or through a link, is a device or a FIFO, or hard-links outside it.
+"""
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+
+IMAGE = os.environ.get("DIOLOG_HOLDER_IMAGE", "/usr/share/diolog/images/key-broker.tar.zst")
+ROOT = os.environ.get("DIOLOG_HOLDER_ROOT", "/run/diolog/holder-root")
+
+
+class Refused(Exception):
+    pass
+
+
+def remove(path):
+    if os.path.isdir(path) and not os.path.islink(path):
+        shutil.rmtree(path)
+    elif os.path.lexists(path):
+        os.unlink(path)
+
+
+def inside(root, name):
+    """The path under root an entry names, refused when it lands outside or passes through a link already unpacked
+    (an earlier layer's link to / would otherwise carry a later entry onto the host)."""
+    target = os.path.normpath(os.path.join(root, name.lstrip("/")))
+    if target != root and not target.startswith(root + os.sep):
+        raise Refused(f"the layer entry {name!r} lands outside the root")
+    walk = root
+    for part in os.path.relpath(os.path.dirname(target), root).split(os.sep):
+        if part in ("", "."):
+            continue
+        walk = os.path.join(walk, part)
+        if os.path.islink(walk):
+            raise Refused(f"the layer entry {name!r} goes through the link {walk!r}")
+    return target
+
+
+def extract(layer, member, root):
+    # Every check above is this script's own, so tarfile's filter (3.12 and later) is told not to add its own.
+    if sys.version_info >= (3, 12):
+        layer.extract(member, root, set_attrs=True, numeric_owner=True, filter="fully_trusted")
+    else:
+        layer.extract(member, root, set_attrs=True, numeric_owner=True)
+
+
+def apply_layer(root, layer):
+    for m in layer.getmembers():
+        target = inside(root, m.name)
+        base, parent = os.path.basename(target), os.path.dirname(target)
+        if base == ".wh..wh..opq":
+            if os.path.isdir(parent):
+                for child in os.listdir(parent):
+                    remove(os.path.join(parent, child))
+            continue
+        if base.startswith(".wh."):
+            remove(os.path.join(parent, base[len(".wh."):]))
+            continue
+        if m.ischr() or m.isblk() or m.isfifo():
+            raise Refused(f"the layer carries a device or FIFO at {m.name!r}")
+        if m.islnk():
+            inside(root, m.linkname)
+        # A symbolic link may point anywhere: it resolves inside the root when the holder runs, and inside() refuses
+        # any later entry that would be written through it here.
+        if os.path.lexists(target) and not (m.isdir() and os.path.isdir(target) and not os.path.islink(target)):
+            remove(target)
+        extract(layer, m, root)
+
+
+def unpack(image, root):
+    """Into a fresh directory beside the root, renamed into place only once every layer is in, so a failed unpack
+    never leaves a partial root to run from. A root already in place was unpacked earlier this boot (/run is per boot)."""
+    if os.path.isdir(root) and not os.path.islink(root):
+        return 0
+    work = root + ".unpacking"
+    remove(work)
+    data = subprocess.run(["zstd", "-dc", image], capture_output=True, check=False)
+    if data.returncode != 0:
+        raise Refused(f"{image} did not decompress: {data.stderr.decode(errors='replace').strip()}")
+    outer = tarfile.open(fileobj=io.BytesIO(data.stdout))
+    manifest = json.load(outer.extractfile("manifest.json"))
+    if not isinstance(manifest, list) or len(manifest) != 1:
+        raise Refused("the image tarball holds other than one image")
+    os.makedirs(work, mode=0o755)
+    for name in manifest[0]["Layers"]:
+        with tarfile.open(fileobj=outer.extractfile(name), mode="r:*") as layer:
+            apply_layer(work, layer)
+    os.chmod(work, 0o755)
+    os.rename(work, root)
+    return len(manifest[0]["Layers"])
+
+
+def main():
+    try:
+        n = unpack(IMAGE, ROOT)
+    except (Refused, KeyError, tarfile.TarError, OSError) as e:
+        print(f"diolog-holder-root: {e}", file=sys.stderr)
+        return 1
+    print(f"diolog-holder-root: {n} layers of {IMAGE} unpacked into {ROOT}" if n else f"diolog-holder-root: {ROOT} is already unpacked this boot")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

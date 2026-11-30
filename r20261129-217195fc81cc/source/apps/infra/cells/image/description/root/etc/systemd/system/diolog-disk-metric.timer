@@ -1,0 +1,10 @@
+[Unit]
+ConditionPathExists=/run/diolog/node-role/node
+Description=Diolog cell: publish how full the node's volumes are, every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
