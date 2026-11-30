@@ -1,0 +1,307 @@
+{{- $name := include "cell.name" . -}}
+{{- /* The user that writes the audit log, when this cell keeps one (mongo.auditLog). */ -}}
+{{- $auditUser := "diolog-audit" -}}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$" .Values.cell.id) }}
+{{- fail "cell.id must be 1-40 of [a-z0-9-], starting and ending with a letter or digit" }}
+{{- end }}
+{{- if eq .Values.mongo.mode "statefulset" }}
+# One-member replica set without TLS, for development and test clusters only (mongo.mode=statefulset).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-mongo
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  # The member must resolve its own name before it is ready, to initiate the replica set.
+  publishNotReadyAddresses: true
+  selector: { app.kubernetes.io/name: {{ $name }}-mongo }
+  ports: [{ name: mongo, port: 27017 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-mongo
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}-mongo
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-mongo } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: {{ $name }}-mongo } }
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:8.0.12
+          command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+          ports: [{ containerPort: 27017 }]
+          volumeMounts: [{ name: data, mountPath: /data/db }]
+          readinessProbe:
+            # Initiates the replica set on first start; ready once this member is primary.
+            exec:
+              command: ["mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: '{{ $name }}-mongo-0.{{ $name }}-mongo:27017' }] }).ok }; if (!db.hello().isWritablePrimary) quit(1)"]
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 60
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.mongo.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ .Values.mongo.storage }} } }
+{{- else if eq .Values.mongo.mode "percona" }}
+# The members' service account. With backups on, it names the backup workload role, and the pod identity webhook gives
+# each member's pod a token for it; nothing else in the cell can assume that role.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}-mongo
+  labels: {{- include "cell.labels" . | nindent 4 }}
+  {{- if .Values.mongo.percona.backup.bucket }}
+  annotations:
+    eks.amazonaws.com/role-arn: {{ required "workloadIdentity.backupRoleArn is required with a backup bucket (the node role holds none)" .Values.workloadIdentity.backupRoleArn | quote }}
+    eks.amazonaws.com/sts-regional-endpoints: "true"
+    eks.amazonaws.com/token-expiration: "3600"
+  {{- end }}
+automountServiceAccountToken: false
+---
+# The cell's replica set through the Percona Operator for MongoDB (architecture section 3). The operator creates the
+# members, TLS and the system users; the API connects as `diolog` with the data Secret's mongoPassword.
+apiVersion: psmdb.percona.com/v1
+kind: PerconaServerMongoDB
+metadata:
+  name: {{ $name }}-mongo
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  crVersion: {{ .Values.mongo.percona.crVersion }}
+  image: {{ .Values.mongo.percona.image }}
+  # The image is pinned by the cell's release, so the operator never asks Percona's version service for an upgrade.
+  upgradeOptions: { apply: disabled }
+  # Every connection to a member is TLS; a plaintext one is refused (decision 2026-11-29-cells-mongo-client-certs, D).
+  # Clients still present no certificate: they authenticate by SCRAM inside the TLS session (configuration below).
+  tls: { mode: requireTLS }
+  {{- if lt (int .Values.mongo.percona.size) 3 }}
+  # Fewer than three members only on a one-node cluster: the operator refuses it without this flag.
+  unsafeFlags: { replsetSize: true }
+  {{- end }}
+  {{- $engineKeys := .Values.keyBroker.enabled }}
+  {{- if $engineKeys }}
+  {{- if not .Values.images.mongoKeys }}{{ fail "images.mongoKeys is required with the key broker: the engine key is kept only through it" }}{{ end }}
+  {{- if not .Values.mongo.percona.backup.bucket }}{{ fail "mongo.percona.backup.bucket is required with the key broker: the engine keys are kept in it" }}{{ end }}
+  # The engine's master key comes from the key keeper beside each member (apps/mongo-keys), through the Vault interface
+  # the operator supports, and is stored only wrapped under the company's content key
+  # (docs/decisions/2026-11-28-cells-content-encryption.html). The operator mounts this Secret, the keeper's localhost
+  # certificate and the token mongod sends it, at /etc/mongodb-vault; it holds no key.
+  secrets: { users: {{ $name }}-mongo-system-users, vault: {{ $name }}-mongo-keys }
+  {{- else }}
+  secrets: { users: {{ $name }}-mongo-system-users }
+  {{- end }}
+  # The API's user: readWrite and dbAdmin on the cell's database (migrations create collections, indexes and
+  # validators).
+  # `mongo.extraDatabases` are further databases the same user owns (the global plane's front door also writes the
+  # published-content store), each of `mongo.readers` is a user that may only read one database (the store's
+  # readers: the investor API, widgets and portal; decision 2026-11-28-cells-published-store), and each of
+  # `mongo.owners` a user that reads, writes and indexes one database of its own and nothing else.
+  {{- if .Values.mongo.auditLog }}
+  # The append-only role over the audit log's collections (apps/api/src/modules/audit-log,
+  # docs/compliance/audit-log-owed-ops.md §1). The hash-chained entries in audit_log may be found and inserted and
+  # nothing else: no update or remove, no collMod, and no createIndex, which could install a TTL index that deletes
+  # them on a timer. That is exactly what AuditControlGateService's db-append-only-credential probe asks the server
+  # for (MUTATING_ACTIONS in audit-control-gate.service.ts), so a connection holding this role reports the control
+  # active. The module's own status and buffer rows are not a chain: it updates and clears them, so they are granted
+  # readWrite per collection rather than across the database.
+  roles:
+    - role: auditLogAppendOnly
+      db: admin
+      privileges:
+        - resource: { db: {{ .Values.mongo.database }}, collection: audit_log }
+          actions: [find, insert, collStats, listIndexes]
+        {{- range tuple "audit_log_buffer" "audit_control_status" "audit_integrity_status" "audit_snapshot_status" }}
+        - resource: { db: {{ $.Values.mongo.database }}, collection: {{ . }} }
+          actions: [find, insert, update, remove, createIndex, collStats, listIndexes]
+        {{- end }}
+  {{- end }}
+  users:
+    - name: diolog
+      db: admin
+      passwordSecretRef: { name: {{ required "secrets.data is required" .Values.secrets.data }}, key: mongoPassword }
+      roles:
+        - { name: readWrite, db: {{ .Values.mongo.database }} }
+        - { name: dbAdmin, db: {{ .Values.mongo.database }} }
+        {{- range .Values.mongo.extraDatabases }}
+        - { name: readWrite, db: {{ . }} }
+        - { name: dbAdmin, db: {{ . }} }
+        {{- end }}
+    {{- if .Values.mongo.auditLog }}
+    # The writer of the audit log, which cannot change or remove a line it has written.
+    - name: {{ $auditUser }}
+      db: admin
+      passwordSecretRef: { name: {{ required "secrets.data is required" .Values.secrets.data }}, key: auditMongoPassword }
+      roles:
+        - { name: auditLogAppendOnly, db: admin }
+    {{- end }}
+    {{- range .Values.mongo.readers }}
+    - name: {{ required "a reader needs a name" .name }}
+      db: admin
+      passwordSecretRef: { name: {{ required "a reader needs its password's Secret" .secret }}, key: {{ required "a reader needs its password's key" .key }} }
+      roles:
+        - { name: read, db: {{ required "a reader reads one database" .database }} }
+    {{- end }}
+    {{- range .Values.mongo.owners }}
+    # A service of its own that owns one database and reaches no other (the global plane's investor API, C-022).
+    - name: {{ required "an owner needs a name" .name }}
+      db: admin
+      passwordSecretRef: { name: {{ required "an owner needs its password's Secret" .secret }}, key: {{ required "an owner needs its password's key" .key }} }
+      roles:
+        - { name: readWrite, db: {{ required "an owner owns one database" .database }} }
+        - { name: dbAdmin, db: {{ .database }} }
+    {{- end }}
+    {{- if .Values.mongo.pageindex }}
+    # The private index's user (C-024): it reads and writes the pageindex database, its vault, and nothing else.
+    - name: pageindex
+      db: admin
+      passwordSecretRef: { name: {{ required "secrets.data is required" .Values.secrets.data }}, key: pageindexMongoPassword }
+      roles:
+        - { name: readWrite, db: pageindex }
+    {{- end }}
+  replsets:
+    - name: rs0
+      size: {{ .Values.mongo.percona.size }}
+      # The backup agent in each member's pod writes to the cluster's bucket with the backup workload role.
+      serviceAccountName: {{ $name }}-mongo
+      resources: {{- toYaml .Values.mongo.percona.resources | nindent 8 }}
+      # Clients authenticate by SCRAM over TLS and present no certificate (the API, the front door, the readers); mongod
+      # otherwise rejects them with "no SSL certificate provided by peer" once it has a CA file (measured 2026-11-29).
+      configuration: |
+        net:
+          tls:
+            allowConnectionsWithoutCertificates: true
+      {{- if $engineKeys }}
+        security:
+          enableEncryption: true
+          vault:
+            serverName: localhost
+            port: 8200
+            tokenFile: /etc/mongodb-vault/token
+            serverCAFile: /etc/mongodb-vault/ca.crt
+            secret: diolog/data/{{ .Values.cell.id }}/rs0
+      sidecars:
+        - name: mongo-keys
+          image: {{ .Values.images.mongoKeys }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          # The members' own user, whose group the operator gives read on the mounted Secret.
+          securityContext: { runAsNonRoot: true, runAsUser: 1001, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          env:
+            - { name: KEYS_MOUNT, value: diolog }
+            - { name: KEYS_PATH, value: {{ printf "%s/rs0" .Values.cell.id | quote }} }
+            - { name: KEYS_BUCKET, value: {{ .Values.mongo.percona.backup.bucket | quote }} }
+            - { name: KEYS_PREFIX, value: {{ printf "engine-keys/%s/" .Values.cell.id | quote }} }
+            - { name: AWS_REGION, value: {{ required "mongo.percona.backup.region is required with a bucket" .Values.mongo.percona.backup.region | quote }} }
+            - { name: CONTENT_KEY_BROKER_SOCKET, value: /run/diolog-key-broker/broker.sock }
+            - { name: CONTENT_KEY_BROKER_TOKEN_FILE, value: /var/run/secrets/diolog-key-broker/token }
+            # The same process is the backup gateway (apps/mongo-keys/src/gateway.ts): PBM's agent reaches it on loopback
+            # through hostAliases below, and the operator through the Service, signed with its static key.
+            - { name: GATEWAY_BUCKET, value: {{ .Values.mongo.percona.backup.bucket | quote }} }
+            - { name: GATEWAY_PREFIX, value: {{ .Values.mongo.percona.backup.prefix | quote }} }
+            - { name: GATEWAY_OPERATOR_KEY_ID_FILE, value: /etc/diolog-backup-gateway/AWS_ACCESS_KEY_ID }
+            - { name: GATEWAY_OPERATOR_SECRET_FILE, value: /etc/diolog-backup-gateway/AWS_SECRET_ACCESS_KEY }
+          ports: [{ name: backup-gateway, containerPort: 9001 }]
+          volumeMounts:
+            - { name: {{ $name }}-mongo-keys, mountPath: /etc/mongodb-vault, readOnly: true }
+            - { name: key-broker, mountPath: /run/diolog-key-broker, readOnly: true }
+            - { name: key-broker-token, mountPath: /var/run/secrets/diolog-key-broker, readOnly: true }
+            - { name: backup-gateway, mountPath: /etc/diolog-backup-gateway, readOnly: true }
+          # Multipart parts held in order (256 MiB at most per upload) and the ciphertext waiting to go upstream.
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 768Mi } }
+      sidecarVolumes:
+        - name: key-broker
+          hostPath: { path: /run/diolog-key-broker, type: Directory }
+        - name: key-broker-token
+          projected: { sources: [{ serviceAccountToken: { audience: diolog-key-broker, expirationSeconds: 600, path: token } }] }
+        - name: backup-gateway
+          secret: { secretName: {{ $name }}-backup-gateway, defaultMode: 288 }
+      # Inside a member's pod the gateway's name is the pod itself, so the agent's backups never leave it unencrypted.
+      hostAliases: [{ ip: 127.0.0.1, hostnames: [{{ $name }}-backups] }]
+      {{- end }}
+      affinity: { antiAffinityTopologyKey: {{ .Values.mongo.percona.antiAffinityTopologyKey | quote }} }
+      volumeSpec:
+        persistentVolumeClaim:
+          {{- with .Values.mongo.storageClassName }}
+          storageClassName: {{ . }}
+          {{- end }}
+          resources: { requests: { storage: {{ .Values.mongo.storage }} } }
+  sharding: { enabled: false }
+  {{- with .Values.mongo.percona.backup }}
+  {{- if .bucket }}
+  backup:
+    enabled: true
+    image: {{ .image }}
+    storages:
+      s3:
+        type: s3
+        {{- if $.Values.keyBroker.enabled }}
+        # Through the encrypting gateway, never straight to the bucket (docs/decisions/2026-11-28-cells-backups.html).
+        s3: { bucket: {{ .bucket }}, region: {{ .region }}, prefix: {{ .prefix | quote }}, endpointUrl: "http://{{ $name }}-backups:9000", forcePathStyle: true, credentialsSecret: {{ $name }}-backup-gateway }
+    # Slices a minute apart, restorable to the second, under the company's key.
+    pitr: { enabled: true, oplogSpanMin: 1 }
+        {{- else }}
+        s3: { bucket: {{ .bucket }}, region: {{ required "mongo.percona.backup.region is required with a bucket" .region }}, prefix: {{ .prefix | quote }} }
+    pitr: { enabled: true, oplogSpanMin: 10 }
+        {{- end }}
+    tasks:
+      - name: daily
+        enabled: true
+        schedule: {{ .schedule | quote }}
+        storageName: s3
+        retention: { count: {{ .keep }}, type: count, deleteFromStorage: true }
+  {{- end }}
+  {{- end }}
+{{- if .Values.keyBroker.enabled }}
+---
+# The backup gateway for the operator, which opens backup storage from its own pod to validate restores and delete old
+# backups: every member's signed listener. Only the operator may reach it, and only with its static key.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-backups
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: percona-server-mongodb, app.kubernetes.io/instance: {{ $name }}-mongo, app.kubernetes.io/component: mongod }
+  ports: [{ name: s3, port: 9000, targetPort: backup-gateway }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-backup-gateway
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: percona-server-mongodb, app.kubernetes.io/instance: {{ $name }}-mongo } }
+  policyTypes: [Ingress]
+  ingress:
+    # The gateway's signed listener, from the operator only. The database port is the policy below's.
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: psmdb-operator } } }]
+      ports: [{ protocol: TCP, port: 9001 }]
+{{- end }}
+---
+# Port 27017 takes connections only from the cell's data clients (pods labelled diolog.com.au/data-client=<cell>),
+# the replica set's own members and the operator, so another namespace or an unlabelled pod in this one cannot reach
+# the database even with a password (decision 2026-11-29-cells-mongo-client-certs, D).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-mongo-clients
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: percona-server-mongodb, app.kubernetes.io/instance: {{ $name }}-mongo } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { diolog.com.au/data-client: {{ .Values.cell.id | quote }} } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: percona-server-mongodb, app.kubernetes.io/instance: {{ $name }}-mongo } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: psmdb-operator } }
+      ports: [{ protocol: TCP, port: 27017 }]
+{{- else if ne .Values.mongo.mode "external" }}
+{{- fail "mongo.mode must be percona, statefulset or external" }}
+{{- end }}

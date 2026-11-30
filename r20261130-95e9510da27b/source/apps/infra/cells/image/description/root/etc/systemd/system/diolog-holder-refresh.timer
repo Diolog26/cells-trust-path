@@ -1,0 +1,11 @@
+[Unit]
+Description=Diolog cell: look for a newer trust statement for the host holder every 30 seconds (decision 2026-11-30-cells-support-grants)
+ConditionPathExists=/run/diolog/held
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=30s
+RandomizedDelaySec=5s
+
+[Install]
+WantedBy=timers.target

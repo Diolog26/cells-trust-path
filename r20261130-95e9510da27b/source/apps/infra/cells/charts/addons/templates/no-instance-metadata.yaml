@@ -1,0 +1,14 @@
+{{- /* The app charts keep their own pods off the node's instance metadata; these do the same for the system namespaces,
+so the node role stays with the key broker alone (denyImdsSpec in cell/src/addons.ts). */}}
+{{- $namespaces := list "kube-system" "cert-manager" }}
+{{- if .Values.podIdentityWebhook.region }}{{ $namespaces = append $namespaces "pod-identity-webhook" }}{{ end }}
+{{- range $namespaces }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: no-instance-metadata, namespace: {{ . }} }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }, { ipBlock: { cidr: "::/0" } }] }]
+---
+{{- end }}

@@ -1,0 +1,23 @@
+[Unit]
+Requires=diolog-node-role.service
+After=diolog-node-role.service
+ConditionPathExists=/run/diolog/node-role/node
+Description=Diolog cell: k3s from the image, API on loopback only
+Requires=diolog-node-storage.service diolog-node-bind.service diolog-node-data.service
+After=diolog-node-storage.service diolog-node-bind.service diolog-node-data.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/local/sbin/diolog-k3s
+KillMode=process
+Delegate=yes
+LimitNOFILE=1048576
+LimitNPROC=infinity
+TasksMax=infinity
+TimeoutStartSec=0
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

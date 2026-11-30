@@ -1,0 +1,78 @@
+#!/usr/bin/python3 -I
+"""Decides this instance's role from what the hypervisor reports, before any workload unit starts
+(docs/decisions/2026-11-30-cells-keeper.html): an m6g.medium is the company's keeper and runs only the key broker's
+holder; an im4gn is the global plane's query node, answering sealed public look-ups (decision
+2026-11-30-cells-query-channel), a family no cell may use (cell/src/catalogue.ts ATTESTABLE); any other size is the
+cell's node. The settings document cannot choose it, so Diolog's signed settings can
+neither turn the keeper into a node nor stop the node.
+
+It writes /run/diolog/node-role/<role> (empty, the marker the units' conditions test), and role and instance-id beside
+it. It fails, and every unit that requires it with it, when the instance type cannot be read.
+"""
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+
+KEEPER_TYPES = {"m6g.medium"}
+QUERY_TYPES = re.compile(r"im4gn\.(x|[0-9]+x)large", re.ASCII)
+
+
+class Refused(Exception):
+    pass
+
+
+def metadata(base, names, deadline_s=120):
+    """The named instance metadata over IMDSv2, retried until the deadline while the service is not answering yet."""
+    end = time.monotonic() + deadline_s
+    last = None
+    while time.monotonic() < end:
+        try:
+            req = urllib.request.Request(base + "/latest/api/token", method="PUT", headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                token = r.read().decode()
+            out = {}
+            for name in names:
+                with urllib.request.urlopen(urllib.request.Request(f"{base}/latest/meta-data/{name}", headers={"X-aws-ec2-metadata-token": token}), timeout=5) as r:
+                    out[name] = r.read().decode().strip()
+            return out
+        except (urllib.error.URLError, OSError) as e:
+            last = e
+        time.sleep(2)
+    raise Refused(f"the instance metadata service did not answer: {last}")
+
+
+def decide(base, run, deadline_s=120):
+    md = metadata(base, ["instance-type", "instance-id"], deadline_s)
+    itype, iid = md["instance-type"], md["instance-id"]
+    if not re.fullmatch(r"[a-z0-9]+[a-z0-9-]*\.[a-z0-9]+", itype, re.ASCII):
+        raise Refused(f"the instance type {itype!r} is not one")
+    if not re.fullmatch(r"i-[0-9a-f]{8,17}", iid, re.ASCII):
+        raise Refused(f"the instance id {iid!r} is not one")
+    role = "keeper" if itype in KEEPER_TYPES else "query" if QUERY_TYPES.fullmatch(itype) else "node"
+    d = os.path.join(run, "node-role")
+    os.makedirs(d, mode=0o755, exist_ok=True)
+    if os.path.islink(d) or os.listdir(d):
+        raise Refused(f"{d} is not a fresh directory: the role is decided once a boot")
+    for name, value in ((role, ""), ("role", role + "\n"), ("instance-id", iid + "\n"), ("instance-type", itype + "\n")):
+        fd = os.open(os.path.join(d, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        with os.fdopen(fd, "w") as f:
+            f.write(value)
+    return role, itype, iid
+
+
+def main():
+    try:
+        role, itype, iid = decide(os.environ.get("DIOLOG_IMDS_URL", "http://169.254.169.254"), os.environ.get("DIOLOG_RUN_DIR", "/run/diolog"),
+                                 int(os.environ.get("DIOLOG_IMDS_DEADLINE_S", "120")))
+    except Refused as e:
+        print(f"diolog-node-role: {e}", file=sys.stderr)
+        return 1
+    print(f"diolog-node-role: {iid} is a {itype}, so this boot is the company's {role}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

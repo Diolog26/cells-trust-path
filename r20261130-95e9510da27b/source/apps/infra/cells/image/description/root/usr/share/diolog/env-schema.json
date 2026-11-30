@@ -1,0 +1,1484 @@
+{
+  "cellSecrets": {
+    "acme-account": {
+      "generate": "ec-p256"
+    },
+    "api-session": {
+      "generate": "random-48"
+    },
+    "auth0-session": {
+      "generate": "random-48"
+    },
+    "branded-template-proxy": {
+      "generate": "random-48"
+    },
+    "cron": {
+      "generate": "random-48"
+    },
+    "document-collaboration": {
+      "generate": "random-48"
+    },
+    "encryption": {
+      "generate": "hex-32"
+    },
+    "global-client": {
+      "generate": "ec-p256"
+    },
+    "global-web-client": {
+      "generate": "ec-p256"
+    },
+    "guardian-server": {
+      "generate": "ec-p256"
+    },
+    "identity-bff": {
+      "generate": "random-48"
+    },
+    "investor-auth": {
+      "generate": "random-48"
+    },
+    "iris-caller": {
+      "generate": "ec-p256"
+    },
+    "iris-renewal": {
+      "generate": "random-48"
+    },
+    "iris-routine": {
+      "generate": "ec-p256"
+    },
+    "iris-service": {
+      "generate": "random-48"
+    },
+    "iris-session-binding": {
+      "generate": "random-48"
+    },
+    "iris-worker": {
+      "generate": "random-48"
+    },
+    "jwt": {
+      "generate": "random-48"
+    },
+    "jwt-refresh": {
+      "generate": "random-48"
+    },
+    "mobile-api": {
+      "generate": "random-48"
+    },
+    "mobile-investor-token": {
+      "generate": "random-48"
+    },
+    "oauth-state": {
+      "generate": "random-48"
+    },
+    "pageindex-api-key": {
+      "generate": "random-48"
+    },
+    "presentation-asset": {
+      "generate": "random-48"
+    },
+    "presentation-audience": {
+      "generate": "random-48"
+    },
+    "presentation-collaboration": {
+      "generate": "random-48"
+    },
+    "realtime-ticket": {
+      "generate": "random-48"
+    },
+    "spreadsheet-apply": {
+      "generate": "random-48"
+    },
+    "token-encryption": {
+      "generate": "base64-32"
+    },
+    "verp": {
+      "generate": "random-48"
+    },
+    "workflow-review": {
+      "generate": "random-48"
+    }
+  },
+  "images": {
+    "agent": {
+      "names": {
+        "AI_GATEWAY_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "AI_GATEWAY_PROVIDERS": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "bedrock,google",
+            "anthropic,google",
+            "bedrock",
+            "anthropic",
+            "google"
+          ]
+        },
+        "IRIS_CALLER_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-caller"
+        },
+        "IRIS_CHAT_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_ERRAND_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_LOCAL_DEV": {
+          "class": "fixed",
+          "value": null
+        },
+        "IRIS_MODEL_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_MODEL_MAX_RETRIES": {
+          "class": "operational",
+          "pattern": "[0-9]{1,9}",
+          "type": "string"
+        },
+        "IRIS_RENEWAL_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-renewal"
+        },
+        "IRIS_ROUTINE_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-routine"
+        },
+        "IRIS_SERVICE_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-service"
+        },
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": {
+          "class": "fixed",
+          "value": null
+        }
+      },
+      "secret": "cell-agent-env",
+      "values": "agentEnv",
+      "unset": [
+        "AWS_BEARER_TOKEN_BEDROCK"
+      ]
+    },
+    "api": {
+      "names": {
+        "AI_GATEWAY_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "AI_GATEWAY_PROVIDERS": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "bedrock,google",
+            "anthropic,google",
+            "bedrock",
+            "anthropic",
+            "google"
+          ]
+        },
+        "AUDIT_WORM_BUCKET": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "[a-z0-9][a-z0-9-]{4,61}[a-z0-9]"
+        },
+        "AUTH0_AUDIENCE": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AUTH0_CLIENT_ID": {
+          "class": "trust",
+          "pattern": "[A-Za-z0-9]{16,64}",
+          "type": "string"
+        },
+        "AUTH0_CLIENT_SECRET": {
+          "class": "diolog-secret"
+        },
+        "AUTH0_DOMAIN": {
+          "class": "trust",
+          "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+          "type": "string"
+        },
+        "AUTH0_ISSUER_BASE_URL": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AWS_S3_ACCESS_KEY_ID": {
+          "class": "fixed",
+          "value": null
+        },
+        "AWS_S3_SECRET_ACCESS_KEY": {
+          "class": "fixed",
+          "value": null
+        },
+        "AWS_SES_ACCESS_KEY_ID": {
+          "class": "fixed",
+          "value": null
+        },
+        "AWS_SES_SECRET_ACCESS_KEY": {
+          "class": "fixed",
+          "value": null
+        },
+        "AXIOM_API_TOKEN": {
+          "logs": true,
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "AXIOM_DATASETS": {
+          "logs": true,
+          "class": "trust",
+          "pattern": "[a-z0-9-]{1,64}(,[a-z0-9-]{1,64})*",
+          "type": "string"
+        },
+        "AZURE_OPENAI_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "AZURE_OPENAI_EMBEDDING_API_VERSION": {
+          "class": "operational",
+          "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}(-preview)?",
+          "type": "string"
+        },
+        "AZURE_OPENAI_EMBEDDING_DEPLOYMENT": {
+          "class": "trust",
+          "pattern": "[A-Za-z0-9._-]{1,64}",
+          "type": "string"
+        },
+        "AZURE_OPENAI_ENDPOINT": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AZURE_OPENAI_RESOURCE_NAME": {
+          "class": "trust",
+          "pattern": "[a-z0-9-]{2,64}",
+          "type": "string"
+        },
+        "B2_ACCESS_KEY_ID": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "B2_BUCKET": {
+          "class": "trust",
+          "pattern": "[a-z0-9][a-z0-9-]{4,61}[a-z0-9]",
+          "type": "string"
+        },
+        "B2_REGION": {
+          "class": "trust",
+          "pattern": "[a-z0-9-]{2,32}",
+          "type": "string"
+        },
+        "B2_S3_ENDPOINT": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "B2_SECRET_ACCESS_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "BRANDED_TEMPLATE_PROXY_SECRET": {
+          "class": "cell-secret",
+          "secret": "branded-template-proxy"
+        },
+        "CORS_ORIGINS": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(,https://[A-Za-z0-9.-]+)*",
+          "type": "string"
+        },
+        "CRON_SECRET": {
+          "class": "cell-secret",
+          "secret": "cron"
+        },
+        "DEFAULT_FROM_EMAIL": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "[A-Za-z0-9._%+-]{1,64}@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}"
+        },
+        "DOCUMENT_COLLABORATION_SECRET": {
+          "class": "cell-secret",
+          "secret": "document-collaboration"
+        },
+        "DOCUMENT_SOURCE_ALLOWED_HOSTS": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "\\*|[A-Za-z0-9*.-]+(,[A-Za-z0-9*.-]+)*",
+          "required": true
+        },
+        "ENABLE_GUARDIAN_AI": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "ENABLE_HS256_DEV": {
+          "class": "fixed",
+          "value": null
+        },
+        "ENABLE_PUSH_NOTIFICATIONS": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "ENABLE_RAG_SYSTEM": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "ENABLE_SOCIAL_MEDIA": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "ENCRYPTION_ALGORITHM": {
+          "class": "fixed",
+          "value": "aes-256-gcm"
+        },
+        "ENCRYPTION_KEY": {
+          "class": "cell-secret",
+          "secret": "encryption"
+        },
+        "FORCE_HTTPS": {
+          "class": "fixed",
+          "value": "true"
+        },
+        "FRONTEND_URL": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?",
+          "required": true
+        },
+        "IDENTITY_BFF_SECRET": {
+          "class": "cell-secret",
+          "secret": "identity-bff"
+        },
+        "INVESTOR_AUTH_TOKEN_SECRET": {
+          "class": "cell-secret",
+          "secret": "investor-auth"
+        },
+        "IRIS_CALLER_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-caller"
+        },
+        "IRIS_ROUTINE_PRIVATE_KEY": {
+          "class": "cell-secret",
+          "part": "private",
+          "secret": "iris-routine"
+        },
+        "IRIS_ROUTINE_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-routine"
+        },
+        "IRIS_SERVICE_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-service"
+        },
+        "JWT_EXPIRATION": {
+          "class": "operational",
+          "pattern": "([1-9]|[1-5][0-9])m|([1-9]|1[0-9]|2[0-4])h",
+          "type": "string"
+        },
+        "JWT_REFRESH_EXPIRATION": {
+          "class": "operational",
+          "pattern": "([1-9]|[12][0-9]|30)d",
+          "type": "string"
+        },
+        "JWT_REFRESH_SECRET": {
+          "class": "cell-secret",
+          "secret": "jwt-refresh"
+        },
+        "JWT_SECRET": {
+          "class": "cell-secret",
+          "secret": "jwt"
+        },
+        "LIGHTPANDA_PATH": {
+          "class": "fixed",
+          "value": null
+        },
+        "LINKEDIN_CLIENT_ID": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "LINKEDIN_CLIENT_SECRET": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "LOG_FORMAT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "json",
+            "pretty"
+          ]
+        },
+        "LOG_LEVEL": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "error",
+            "warn",
+            "info"
+          ]
+        },
+        "MOBILE_API_KEY": {
+          "class": "cell-secret",
+          "secret": "mobile-api"
+        },
+        "MOBILE_INVESTOR_TOKEN_SECRET": {
+          "class": "cell-secret",
+          "secret": "mobile-investor-token"
+        },
+        "MONGODB_DB_NAME": {
+          "class": "fixed",
+          "value": "diolog"
+        },
+        "MONGODB_MAX_POOL_SIZE": {
+          "class": "operational",
+          "pattern": "[0-9]{1,9}",
+          "type": "string"
+        },
+        "MONGODB_MIN_POOL_SIZE": {
+          "class": "operational",
+          "pattern": "[0-9]{1,9}",
+          "type": "string"
+        },
+        "MONGODB_TLS_ALLOW_INVALID_CERTS": {
+          "class": "fixed",
+          "value": null
+        },
+        "MONGODB_TLS_ALLOW_INVALID_HOSTNAMES": {
+          "class": "fixed",
+          "value": null
+        },
+        "MONGODB_TLS_INSECURE": {
+          "class": "fixed",
+          "value": null
+        },
+        "OAUTH_STATE_SECRET": {
+          "class": "cell-secret",
+          "secret": "oauth-state"
+        },
+        "OCR_PYTHON": {
+          "class": "fixed",
+          "value": null
+        },
+        "OUTBOUND_GUARD_REDIRECT_EMAIL": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}"
+        },
+        "PAGEINDEX_API_KEY": {
+          "class": "cell-secret",
+          "secret": "pageindex-api-key"
+        },
+        "PERPLEXITY_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "PORTAL_VIEW_KEY": {
+          "class": "diolog-secret"
+        },
+        "PRESENTATION_ASSET_SIGNING_SECRET": {
+          "class": "cell-secret",
+          "secret": "presentation-asset"
+        },
+        "PRESENTATION_AUDIENCE_SECRET": {
+          "class": "cell-secret",
+          "secret": "presentation-audience"
+        },
+        "PRESENTATION_COLLABORATION_SECRET": {
+          "class": "cell-secret",
+          "secret": "presentation-collaboration"
+        },
+        "RATE_LIMITING_DISABLED": {
+          "class": "fixed",
+          "value": null
+        },
+        "RATE_LIMIT_MAX_REQUESTS": {
+          "class": "operational",
+          "pattern": "[1-9][0-9]{0,3}|10000",
+          "type": "string"
+        },
+        "RATE_LIMIT_WINDOW_MS": {
+          "class": "operational",
+          "pattern": "[1-9][0-9]{3,6}",
+          "type": "string"
+        },
+        "REALTIME_TICKET_SECRET": {
+          "class": "cell-secret",
+          "secret": "realtime-ticket"
+        },
+        "REDDIT_CLIENT_ID": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "REDDIT_CLIENT_SECRET": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "REDDIT_PASSWORD": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "REDDIT_USERNAME": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "REDDIT_USER_AGENT": {
+          "class": "diolog-secret"
+        },
+        "REQUIRE_AUTH_IN_DEV": {
+          "class": "fixed",
+          "value": null
+        },
+        "SCRAPLING_PYTHON": {
+          "class": "fixed",
+          "value": null
+        },
+        "SEARCH_ADAPTIVE_THRESHOLDS": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_DYNAMIC_SCORING": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_ENABLE_DIVERSITY_BOOST": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_ENABLE_QUALITY_FILTERING": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_ENABLE_QUERY_EXPANSION": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_ENABLE_SYNONYM_EXPANSION": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        "SEARCH_KEYWORD_WEIGHT": {
+          "class": "operational",
+          "pattern": "[0-9]{1,6}(\\.[0-9]{1,6})?",
+          "type": "string"
+        },
+        "SEARCH_MIN_SEMANTIC_SCORE": {
+          "class": "operational",
+          "pattern": "[0-9]{1,6}(\\.[0-9]{1,6})?",
+          "type": "string"
+        },
+        "SEARCH_SEMANTIC_WEIGHT": {
+          "class": "operational",
+          "pattern": "[0-9]{1,6}(\\.[0-9]{1,6})?",
+          "type": "string"
+        },
+        "SECURITY_HEADERS_CSP_POLICY": {
+          "class": "trust",
+          "pattern": "[ -~]{0,2048}",
+          "type": "string"
+        },
+        "SECURITY_HEADERS_HSTS_MAX_AGE": {
+          "class": "fixed",
+          "value": "31536000"
+        },
+        "SENTRY_AUTH_TOKEN": {
+          "class": "fixed",
+          "value": null
+        },
+        "SENTRY_DSN": {
+          "logs": true,
+          "class": "trust",
+          "pattern": "https://[0-9a-f]{16,64}@[A-Za-z0-9.-]+/[0-9]{1,12}",
+          "type": "string"
+        },
+        "SENTRY_ORG": {
+          "class": "operational",
+          "pattern": "[a-z0-9-]{1,64}",
+          "type": "string"
+        },
+        "SENTRY_PROJECT": {
+          "class": "operational",
+          "pattern": "[a-z0-9-]{1,64}",
+          "type": "string"
+        },
+        "SESSION_SECRET": {
+          "class": "cell-secret",
+          "secret": "api-session"
+        },
+        "SPREADSHEET_APPLY_SECRET": {
+          "class": "cell-secret",
+          "secret": "spreadsheet-apply"
+        },
+        "STUDIO_RUNNER_SECRET": {
+          "class": "fixed",
+          "value": null
+        },
+        "TOKEN_ENCRYPTION_KEY": {
+          "class": "cell-secret",
+          "secret": "token-encryption"
+        },
+        "TRUSTED_IPS": {
+          "class": "trust",
+          "pattern": "[0-9a-f.:/,]{0,512}",
+          "type": "string"
+        },
+        "TWITTER_ACCESS_TOKEN": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "TWITTER_ACCESS_TOKEN_SECRET": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "TWITTER_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "TWITTER_API_SECRET": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "TWITTER_BEARER_TOKEN": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "URL_CRAWLER_ALLOWED_HOSTS": {
+          "class": "trust",
+          "type": "string",
+          "pattern": "\\*|[A-Za-z0-9*.-]+(,[A-Za-z0-9*.-]+)*",
+          "required": true
+        },
+        "VERP_HMAC_SECRET": {
+          "class": "cell-secret",
+          "secret": "verp"
+        },
+        "WORKFLOW_REVIEW_TOKEN_SECRET": {
+          "class": "cell-secret",
+          "secret": "workflow-review"
+        }
+      },
+      "secret": "cell-api-env",
+      "values": "apiEnv",
+      "unset": [
+        "AI_BEDROCK_DIRECT",
+        "AI_CIRCUIT_BREAKER_RESET_TIME",
+        "AI_CIRCUIT_BREAKER_THRESHOLD",
+        "AI_DAILY_BUDGET",
+        "AI_FAILOVER_MAX_RETRIES",
+        "AI_FAILOVER_RETRY_DELAY",
+        "AI_FALLBACK_CHAIN",
+        "AI_GATEWAY_BASE_URL",
+        "AI_MONTHLY_BUDGET",
+        "AI_PREFERRED_PROVIDER",
+        "ALLOWED_ORIGINS",
+        "ALPHA_VANTAGE_API_KEY",
+        "ANNOUNCEMENT_CRON_BATCH",
+        "ANNOUNCEMENT_FROM_EMAIL",
+        "API_BOOT_DEBUG",
+        "API_KEYS",
+        "API_SELF_URL",
+        "API_URL",
+        "API_VERSION",
+        "APPROVER_DIGEST_FROM_EMAIL",
+        "APP_REVIEW_EMAIL",
+        "APP_VERSION",
+        "ARCTIC_SHIFT_BASE",
+        "ARCTIC_SHIFT_MAX_PAGES",
+        "ARCTIC_SHIFT_PAGE_SIZE",
+        "ASIC_CONNECT_API_BASE_URL",
+        "ASIC_CONNECT_API_KEY",
+        "ASX_DIRECTORY_URL",
+        "AUDIT_KEY_CUSTODY_ATTESTED_AT",
+        "AUDIT_LOG_RETENTION_DAYS",
+        "AUDIT_ONCALL_ALERT_RULE_ATTESTED_AT",
+        "AUDIT_SUPERADMIN_EMAILS",
+        "AUDIT_SUPERADMIN_PASSWORD",
+        "AUDIT_WORM_RETENTION_YEARS",
+        "AUTH0_CONNECTION",
+        "AUTH0_NATIVE_CLIENT_ID",
+        "AUTH0_WEB_CLIENT_ID",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_BEARER_TOKEN_BEDROCK",
+        "AWS_EXECUTION_ENV",
+        "AWS_LAMBDA_FUNCTION_NAME",
+        "AWS_S3_BUCKET",
+        "AWS_S3_REGION",
+        "AWS_SECRET_ACCESS_KEY",
+        "BASIC_RATE_LIMIT_DISABLED",
+        "BEDROCK_REGION",
+        "BLOB_PRIVATE_READ_WRITE_TOKEN",
+        "BLOB_READ_WRITE_TOKEN",
+        "CACHE_CHECK_PERIOD",
+        "CACHE_DEFAULT_TTL",
+        "CACHE_MAX_ITEMS",
+        "CACHE_TTL",
+        "CLAUDE_CODE_OAUTH_REFRESH",
+        "CLAUDE_OAUTH_ADMIN_SECRET",
+        "CLAUDE_OAUTH_ALERT_EMAIL",
+        "CLAUDE_PRIMARY_ACCOUNT_EMAIL",
+        "CLOUDWATCH_ENABLED",
+        "CLOUDWATCH_LOG_GROUP",
+        "CLOUDWATCH_LOG_STREAM",
+        "CORS_ALLOWED_ORIGINS",
+        "CRON_ALLOWLIST",
+        "CSRF_DISABLE",
+        "CUSTOM_MODEL_LIMITS",
+        "DATADOG_API_KEY",
+        "DATADOG_ENABLED",
+        "DATADOG_HOSTNAME",
+        "DATADOG_SERVICE",
+        "DATADOG_SOURCE",
+        "DATADOG_TAGS",
+        "DEBUG_AI",
+        "DEPLOY_PRIME_URL",
+        "DEPLOY_URL",
+        "DEV_LOGIN_SECRET",
+        "DIOLOG_APP_WEBHOOK_SECRET",
+        "DIOLOG_APP_WEBHOOK_URL",
+        "DIOLOG_CHAT_WEBHOOK_SECRET",
+        "DIOLOG_CHAT_WEBHOOK_URL",
+        "DIOLOG_EXPORT_API_KEY",
+        "DIOLOG_EXPORT_TIMEOUT_MS",
+        "DIOLOG_EXPORT_URL",
+        "DIOLOG_PERSISTENT_SERVER",
+        "DIOLOG_SCHEMA_GENERATION",
+        "DISK_USAGE_THRESHOLD",
+        "DOCKER_ENV",
+        "ELASTICSEARCH_ENABLED",
+        "ELASTICSEARCH_HOST",
+        "ELASTICSEARCH_INDEX",
+        "ELASTICSEARCH_LOG_LEVEL",
+        "ELASTICSEARCH_PASSWORD",
+        "ELASTICSEARCH_USER",
+        "ELEVENLABS_API_KEY",
+        "EMAIL_ATTACHMENT_ALLOWED_HOSTS",
+        "EMAIL_ATTACHMENT_MAX_BYTES",
+        "EMAIL_EXTRACTION_THINKING_BUDGET",
+        "EMAIL_FORWARDING_DOMAIN",
+        "EMAIL_PROVIDER",
+        "ENABLE_CONNECT_EVENT_DRAIN",
+        "ENABLE_DEV_INVESTOR_MINT",
+        "ENABLE_DISCLOSURE_CHECK_DRAIN",
+        "ENABLE_E2E_REAL_TERMS",
+        "ENABLE_GUARDIAN_QUEUE_DRAIN",
+        "ENABLE_NODE_COMPILE_CACHE",
+        "ENABLE_SITE_PIPELINE_RECONCILER",
+        "ENABLE_SLIDE_ASSIST_SWEEP",
+        "ENABLE_STUDIO_QUEUE_DRAIN",
+        "ENABLE_STUDIO_RUNNER_RECONCILER",
+        "ENABLE_TEMPLATE_GENERATION_SWEEP",
+        "ERROR_LOG_RETENTION_DAYS",
+        "ERROR_RATE_THRESHOLD",
+        "FILING_BATCH_DELAY",
+        "FILING_MAX_BATCH_ERRORS",
+        "FILING_PROCESSING_DELAY",
+        "FILING_SYNC_BATCH_SIZE",
+        "FINNHUB_API_KEY",
+        "FISCAL_AI_API_KEY",
+        "FLY_APP_NAME",
+        "FLY_MACHINE_ID",
+        "FLY_MACHINE_VERSION",
+        "FLY_PROCESS_GROUP",
+        "FLY_REGION",
+        "FRONT_DOOR_INTROSPECTION_SECRET",
+        "FUNCTIONS_WORKER_RUNTIME",
+        "GEMINI_API_KEY",
+        "GLITCHTIP_CRON_HEARTBEAT_URL",
+        "GMAIL_CLIENT_ID",
+        "GMAIL_CLIENT_SECRET",
+        "GMAIL_REDIRECT_URI",
+        "GOOGLE_AI_API_KEY",
+        "GOOGLE_CALENDAR_REDIRECT_URI",
+        "GOOGLE_DRIVE_REDIRECT_URI",
+        "GOOGLE_GENERATIVE_AI_API_KEY",
+        "GRAPHQL_INTROSPECTION_ENABLED",
+        "GRAPHQL_MAX_COMPLEXITY",
+        "GRAPHQL_MAX_DEPTH",
+        "GROK_API_KEY",
+        "HCAPTCHA_SECRET_KEY",
+        "IDENTITY_ACCOUNT_URL",
+        "IDENTITY_CELL_CLIENTS",
+        "IDENTITY_IRIS_CLIENT_ID",
+        "IDENTITY_IRIS_CLIENT_SECRET_SHA256",
+        "IDENTITY_IRIS_REDIRECT_URIS",
+        "IDENTITY_ORIGINS",
+        "IDENTITY_RP_ID",
+        "IDENTITY_SIGNING_KEY",
+        "INCLUDE_PROCESS_METRICS",
+        "INCLUDE_SYSTEM_METRICS",
+        "INVESTOR_APP_STORE_URL",
+        "INVESTOR_INVITE_CRON_BATCH",
+        "INVESTOR_INVITE_FROM_EMAIL",
+        "INVESTOR_INVITE_REPLY_TO",
+        "INVESTOR_MESSAGE_CLAIM_URL",
+        "INVESTOR_PLAY_STORE_URL",
+        "INVESTOR_SIDE_FROM_SHARED",
+        "IP_BLACKLIST",
+        "IP_WHITELIST",
+        "IRIS_APNS_BUNDLE_ID",
+        "IRIS_APNS_KEY_ID",
+        "IRIS_APNS_PRIVATE_KEY_BASE64",
+        "IRIS_APNS_TEAM_ID",
+        "IRIS_FCM_SERVICE_ACCOUNT_BASE64",
+        "IR_EMAIL_APPROVAL_INBOX",
+        "KNOWLEDGE_PROGRESS_CALLBACK_SECRET",
+        "K_SERVICE",
+        "LOG_API_USAGE",
+        "LOG_AUTH_FAILURES",
+        "LOG_CONSOLE_ENABLED",
+        "LOG_CONSOLE_LEVEL",
+        "LOG_DATA_ACCESS",
+        "LOG_DIR",
+        "LOG_FILE_COMPRESS",
+        "LOG_FILE_ENABLED",
+        "LOG_FILE_LEVEL",
+        "LOG_MAX_FILES",
+        "LOG_MAX_FILE_SIZE",
+        "LOG_RETENTION_DAYS",
+        "LOG_SAMPLING_ENABLED",
+        "LOG_SAMPLING_RATE",
+        "LOG_SUSPICIOUS_ACTIVITY",
+        "LOG_TRANSACTIONS",
+        "LOG_USER_ACTIONS",
+        "LOG_VERBOSE_ERRORS",
+        "MAGIC_LINK_REQUEST_SECRET",
+        "MARKITDOWN_API_KEY",
+        "MARKITDOWN_OCR_CONCURRENCY",
+        "MARKITDOWN_OCR_DPI",
+        "MARKITDOWN_OCR_MAX_PAGES",
+        "MARKITDOWN_OCR_MAX_PAGE_PIXELS",
+        "MARKITDOWN_SERVICE_URL",
+        "MARKIT_CHARTWORKS_TOKEN",
+        "MARKIT_CHART_BASE_URL",
+        "MARKIT_RESEARCH_BASE_URL",
+        "MAX_ATTACHMENT_SIZE",
+        "MEMORY_THRESHOLD",
+        "MEMORY_USAGE_THRESHOLD",
+        "METRICS_ENABLED",
+        "METRICS_INTERVAL",
+        "MICROSOFT_CALENDAR_REDIRECT_URI",
+        "MICROSOFT_DRIVE_REDIRECT_URI",
+        "MIGRATION_031_ALLOW_THEME_RECONCILE",
+        "MOBILE_INVESTOR_LEGACY_TOKENS_ALLOWED",
+        "MOCK_RESEND_URL",
+        "MONGODB_AUTH_MECHANISM",
+        "MONGODB_AUTH_SOURCE",
+        "MONGODB_CONNECTION_STRING",
+        "MONGODB_TLS_CA_FILE",
+        "MONGODB_TLS_CERT_FILE",
+        "MONGODB_TLS_ENABLED",
+        "MONGODB_TLS_KEY_FILE",
+        "MORNINGSTAR_NEWS_BASE_URL",
+        "MORNINGSTAR_WS_BASE_URL",
+        "MORNING_BRIEFING_FROM_EMAIL",
+        "MORNING_STAR_MICRO_SERVICE_PASSWORD",
+        "MORNING_STAR_MICRO_SERVICE_USERNAME",
+        "MORNING_STAR_WEB_SERVICE_PASSWORD",
+        "MORNING_STAR_WEB_SERVICE_USERNAME",
+        "NASDAQ_LISTED_URL",
+        "NEWSAPI_KEY",
+        "NEXT_PUBLIC_APP_URL",
+        "NODE_COMPILE_CACHE",
+        "NODE_COMPILE_CACHE_DIR",
+        "OCR_MEMORY_LIMIT_MB",
+        "OPS_PEER_REQUEST_TO",
+        "OTHER_LISTED_URL",
+        "OUTLOOK_CLIENT_ID",
+        "OUTLOOK_CLIENT_SECRET",
+        "OUTLOOK_REDIRECT_URI",
+        "PAGEINDEX_MONGODB_URI",
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH",
+        "POLYGON_API_KEY",
+        "PRESENTATION_IMAGE_VENDORS",
+        "PUBLIC_PORTAL_APEX",
+        "PUBLISHED_STORE_FROM_SHARED",
+        "PUBLISHED_STORE_FRONT_DOOR",
+        "RAILWAY_ENVIRONMENT",
+        "RATE_LIMIT_REDIS_URL",
+        "REALTIME_WS_MAX_CONNECTIONS_PER_COMPANY",
+        "REALTIME_WS_MAX_CONNECTIONS_PER_USER",
+        "RECAPTCHA_SECRET_KEY",
+        "REDACT_SENSITIVE_DATA",
+        "REDDIT_CRAWL_BUDGET_MS",
+        "REDDIT_MATCH_CONCURRENCY",
+        "REDDIT_MATCH_MIN_CONFIDENCE",
+        "REDDIT_SOURCE",
+        "REDDIT_SUBREDDITS",
+        "REDDIT_WINDOW_HOURS",
+        "REDIS_CLUSTER_NODES",
+        "REDIS_DB",
+        "REDIS_HOST",
+        "REDIS_KEY_PREFIX",
+        "REDIS_MODE",
+        "REDIS_PASSWORD",
+        "REDIS_PORT",
+        "REDIS_USERNAME",
+        "RENDER",
+        "RESEND_ALLOW_LIVE_SEND",
+        "RESEND_API_KEY",
+        "RESEND_ATTACHMENT_ALLOWED_HOSTS",
+        "RESEND_BASE_URL",
+        "RESEND_WEBHOOK_SECRET",
+        "RESPONSE_TIME_THRESHOLD",
+        "SEARCH_AUTHORITY_WEIGHT",
+        "SEARCH_CACHE_ENABLED",
+        "SEARCH_CACHE_TTL",
+        "SEARCH_ENABLE_AUTHORITY_BOOST",
+        "SEARCH_ENABLE_QUERY_REWRITING",
+        "SEARCH_ENABLE_TEMPORAL_DECAY",
+        "SEARCH_FRESHNESS_WEIGHT",
+        "SEARCH_MAX_CONCURRENT",
+        "SEARCH_TIMEOUT_MS",
+        "SECURITY_AUDIT_RETENTION_SECONDS",
+        "SECURITY_LOG_RETENTION_DAYS",
+        "SEC_EDGAR_USER_AGENT",
+        "SENTRY_API_BASE_URL",
+        "SENTRY_TRACES_SAMPLE_RATE",
+        "SERVICE_NAME",
+        "SESSION_TIMEOUT_MINUTES",
+        "SLACK_APP_ID",
+        "SLACK_CLIENT_ID",
+        "SLACK_CLIENT_SECRET",
+        "SLACK_REDIRECT_URI",
+        "SLACK_SIGNING_SECRET",
+        "SLOW_API_THRESHOLD",
+        "SLOW_QUERY_THRESHOLD",
+        "SMTP_HOST",
+        "SMTP_PASS",
+        "SMTP_PORT",
+        "SMTP_SECURE",
+        "SMTP_USER",
+        "SOURCE_MONGODB_URI",
+        "STUDIO_CHANNEL_KEY",
+        "STUDIO_EVENTS_TTL_DAYS",
+        "STUDIO_JOB_LOCK_MS",
+        "STUDIO_JOB_MAX_RUN_MS",
+        "STUDIO_JOB_NO_LANE_GRACE_MS",
+        "STUDIO_JOB_RETRY_LEASE_MS",
+        "STUDIO_JOB_STALL_MS",
+        "STUDIO_JOB_TTL_DAYS",
+        "STUDIO_LOCAL_RUNNER_ONLY",
+        "STUDIO_MAX_JOB_LIFETIME_MS",
+        "STUDIO_RUNNER_ALLOWED_COMPANY_IDS",
+        "STUDIO_RUNNER_ARTIFACT_APPLY_LEASE_MS",
+        "STUDIO_RUNNER_ARTIFACT_BLOB_PRIVACY",
+        "STUDIO_RUNNER_ARTIFACT_UPLOAD_TIMEOUT_MS",
+        "STUDIO_RUNNER_CLAIM_WINDOW_MS",
+        "STUDIO_RUNNER_HEARTBEAT_TTL_MS",
+        "STUDIO_URL",
+        "STUDIO_WATCHDOG_MS",
+        "SUPPORT_WEBHOOK_SECRET",
+        "SURVEY_INVITE_CRON_BATCH",
+        "SURVEY_INVITE_FROM_EMAIL",
+        "SURVEY_INVITE_REPLY_TO",
+        "TEAMS_APP_ID",
+        "TEAMS_APP_PASSWORD",
+        "TEAMS_APP_TENANT_ID",
+        "TEAMS_CLIENT_ID",
+        "TEAMS_CLIENT_SECRET",
+        "TEAMS_REDIRECT_URI",
+        "TOKEN_ENCRYPTION_ACTIVE_KEY_ID",
+        "TOKEN_ENCRYPTION_KEYS",
+        "TRUSTED_PROXIES",
+        "URL",
+        "URL_CRAWLER_LOCK_DURATION_MS",
+        "URL_CRAWLER_MAX_FAILED_PAGES",
+        "URL_CRAWLER_MAX_HTML_CHARS",
+        "URL_CRAWLER_MAX_REDIRECTS",
+        "URL_CRAWLER_MAX_RETRIES_ON_429",
+        "URL_CRAWLER_MAX_RUN_DURATION_MS",
+        "URL_CRAWLER_REQUEST_DELAY_MS",
+        "VERCEL",
+        "VERCEL_BLOB_API_URL",
+        "VERCEL_BLOB_PRIVATE_READ_WRITE_TOKEN",
+        "VERCEL_BLOB_READ_WRITE_TOKEN",
+        "VERCEL_DOMAINS_API_TOKEN",
+        "VERCEL_ENV",
+        "VERCEL_REGION",
+        "VERCEL_TEAM_ID",
+        "VERCEL_URL",
+        "VERCEL_WEB_PROJECT_ID",
+        "WEBPAGE_FETCH_ALLOWED_HOSTS",
+        "WEBPAGE_FETCH_MAX_REDIRECTS",
+        "WELCOME_EMAIL_ASSETS_BASE",
+        "XAI_API_KEY",
+        "ZOOM_CLIENT_ID",
+        "ZOOM_CLIENT_SECRET",
+        "ZOOM_REDIRECT_URI",
+        "ZOOM_WEBHOOK_SECRET_TOKEN"
+      ],
+      "dynamicReads": {
+        "apps/api/src/modules/inbox/services/investor-publisher.service.ts": {
+          "reads": [
+            "CELL_COMPANY_ID",
+            "CELL_COMPANY_IDS",
+            "FRONT_DOOR_CELL_URL",
+            "FRONT_DOOR_INTROSPECTION_SECRET",
+            "FRONT_DOOR_ISSUER",
+            "GLOBAL_DATA_URL",
+            "PUBLISHED_STORE_FROM_SHARED",
+            "PUBLISHED_STORE_FRONT_DOOR"
+          ],
+          "sha256": "0979231de459476d7e23139aae8a7a5e55db24dea65647e9671a5187e600f668"
+        },
+        "apps/api/src/modules/investor-auth/investor-auth.service.ts": {
+          "reads": [
+            "CELL_COMPANY_ID",
+            "CELL_COMPANY_IDS",
+            "FRONT_DOOR_CELL_URL",
+            "FRONT_DOOR_INTROSPECTION_SECRET",
+            "FRONT_DOOR_ISSUER",
+            "GLOBAL_DATA_URL",
+            "PUBLISHED_STORE_FROM_SHARED",
+            "PUBLISHED_STORE_FRONT_DOOR"
+          ],
+          "sha256": "78ac670eba31f9fc48e1f4b16899099079524e3d215bcd73addd9accf2ce9ee3"
+        },
+        "apps/api/src/modules/investor-auth/investor-invitation-sync.service.ts": {
+          "reads": [
+            "CELL_COMPANY_ID",
+            "CELL_COMPANY_IDS",
+            "FRONT_DOOR_CELL_URL",
+            "FRONT_DOOR_INTROSPECTION_SECRET",
+            "FRONT_DOOR_ISSUER",
+            "GLOBAL_DATA_URL",
+            "INVESTOR_SIDE_FROM_SHARED",
+            "PUBLISHED_STORE_FROM_SHARED",
+            "PUBLISHED_STORE_FRONT_DOOR"
+          ],
+          "sha256": "382bf7224f7acbc09cfc6453f14536a10d8c532f069f6e509d0c025540e466b6"
+        },
+        "apps/api/src/testing/module-graph/module-graph-harness.ts": {
+          "reads": [],
+          "sha256": "fae79c773fc8643627d9ec3df2fdf6d789c9b98d02ab592be17981e034c253e0"
+        },
+        "libs/shared/src/config/env.validator.ts": {
+          "reads": [],
+          "sha256": "c6dd7385c63c6a3ecf4c12dc891c44b86d2355d37545e5d4469fc9a4e426db71"
+        }
+      }
+    },
+    "irisWeb": {
+      "names": {
+        "AUTH0_AUDIENCE": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AUTH0_BASE_URL": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AUTH0_CLIENT_ID": {
+          "class": "trust",
+          "pattern": "[A-Za-z0-9]{16,64}",
+          "type": "string"
+        },
+        "AUTH0_CLIENT_SECRET": {
+          "class": "diolog-secret"
+        },
+        "AUTH0_DOMAIN": {
+          "class": "trust",
+          "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+          "type": "string"
+        },
+        "AUTH0_ISSUER_BASE_URL": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "AUTH0_SECRET": {
+          "class": "cell-secret",
+          "secret": "auth0-session"
+        },
+        "AUTH0_SESSION_SECRET": {
+          "class": "cell-secret",
+          "secret": "auth0-session"
+        },
+        "BLOB_READ_WRITE_TOKEN": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "CRON_SECRET": {
+          "class": "cell-secret",
+          "secret": "cron"
+        },
+        "DIOLOG_WEB_ORIGIN": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "DOCKER": {
+          "class": "fixed",
+          "value": null
+        },
+        "ENABLE_HS256_DEV": {
+          "class": "fixed",
+          "value": null
+        },
+        "IDENTITY_BFF_SECRET": {
+          "class": "cell-secret",
+          "secret": "identity-bff"
+        },
+        "IDENTITY_CLIENT_SECRET": {
+          "class": "diolog-secret"
+        },
+        "IRIS_CALLER_PRIVATE_KEY": {
+          "class": "cell-secret",
+          "part": "private",
+          "secret": "iris-caller"
+        },
+        "IRIS_RENEWAL_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-renewal"
+        },
+        "IRIS_SESSION_BINDING_SECRET": {
+          "class": "cell-secret",
+          "secret": "iris-session-binding"
+        },
+        "JWT_SECRET": {
+          "class": "cell-secret",
+          "secret": "jwt"
+        },
+        "LEGACY_WEB_ORIGIN": {
+          "class": "fixed",
+          "value": null
+        },
+        "PRESENTATION_ASSET_SIGNING_SECRET": {
+          "class": "cell-secret",
+          "secret": "presentation-asset"
+        },
+        "SENTRY_AUTH_TOKEN": {
+          "class": "fixed",
+          "value": null
+        },
+        "SENTRY_ORG": {
+          "class": "operational",
+          "pattern": "[a-z0-9-]{1,64}",
+          "type": "string"
+        },
+        "SENTRY_PROJECT": {
+          "class": "operational",
+          "pattern": "[a-z0-9-]{1,64}",
+          "type": "string"
+        },
+        "SENTRY_URL": {
+          "logs": true,
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?",
+          "type": "string"
+        },
+        "SITE_ORIGINS": {
+          "class": "trust",
+          "pattern": "https://[A-Za-z0-9.-]+(,https://[A-Za-z0-9.-]+)*",
+          "type": "string"
+        }
+      },
+      "secret": "cell-iris-web-env",
+      "values": "irisWebEnv",
+      "unset": [
+        "AI_BEDROCK_DIRECT",
+        "AI_GATEWAY_API_KEY",
+        "AI_GATEWAY_BASE_URL",
+        "AI_GATEWAY_PROVIDERS",
+        "AWS_BEARER_TOKEN_BEDROCK",
+        "BEDROCK_REGION",
+        "BLOB_PRIVATE_READ_WRITE_TOKEN",
+        "CELL_COMPANY_ID",
+        "CELL_COMPANY_IDS",
+        "CELL_FILES_BUCKET",
+        "CI",
+        "DEBUG_AI",
+        "DIOLOG_SCHEMA_GENERATION",
+        "MARKITDOWN_API_KEY",
+        "MARKITDOWN_SERVICE_URL",
+        "NEXT_PUBLIC_API_URL",
+        "NEXT_PUBLIC_DESKTOP_API_BASE",
+        "NEXT_PUBLIC_VERCEL_ENV",
+        "NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA",
+        "PAGEINDEX_API_KEY",
+        "PAGEINDEX_API_URL",
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH",
+        "PRESENTATION_IMAGE_VENDORS",
+        "REDIS_URL",
+        "SENTRY_DSN",
+        "SENTRY_ENVIRONMENT",
+        "VERCEL_BLOB_API_URL",
+        "VERCEL_BLOB_PRIVATE_READ_WRITE_TOKEN",
+        "VERCEL_BLOB_READ_WRITE_TOKEN",
+        "VERCEL_ENV",
+        "VERCEL_GIT_COMMIT_SHA"
+      ],
+      "dynamicReads": {
+        "libs/shared/src/config/env.validator.ts": {
+          "reads": [],
+          "sha256": "c6dd7385c63c6a3ecf4c12dc891c44b86d2355d37545e5d4469fc9a4e426db71"
+        }
+      }
+    },
+    "pageindex": {
+      "names": {
+        "API_KEY": {
+          "class": "cell-secret",
+          "secret": "pageindex-api-key"
+        }
+      },
+      "secret": "cell-pageindex-env",
+      "values": "pageindexEnv",
+      "unset": [
+        "AI_GATEWAY_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "BOUNDED_CAMPAIGN_MAX_TOKENS",
+        "COMPACT_CACHE_TTL_SECONDS",
+        "CRON_SECRET",
+        "CRON_TIME_BUDGET_MS",
+        "CRON_WORKER_CONCURRENCY",
+        "DEBUG_LLM_ERRORS",
+        "DOC_CACHE_TTL_SECONDS",
+        "GOOGLE_GENERATIVE_AI_API_KEY",
+        "INGEST_LOCK_TIMEOUT_MS",
+        "INGEST_MAX_ATTEMPTS",
+        "INGEST_PROGRESS_FLUSH_MS",
+        "LOG_LEVEL",
+        "MARKITDOWN_ALLOW_URL_FETCH",
+        "MARKITDOWN_API_KEY",
+        "MARKITDOWN_MAX_BUFFER_BYTES",
+        "MARKITDOWN_SERVICE_URL",
+        "MAX_DOCUMENT_TOKENS",
+        "MIN_DOCUMENT_TOKENS",
+        "OPENAI_API_KEY",
+        "PAGEINDEX_BULK_MODEL",
+        "PAGEINDEX_BULK_MODEL_MIN_PAGES",
+        "PAGEINDEX_CALL_LOGS",
+        "PAGEINDEX_INGEST_BUDGET_ID",
+        "PAGEINDEX_INGEST_BUDGET_TAGS",
+        "PAGEINDEX_INGEST_BUDGET_USD",
+        "PAGEINDEX_INGEST_BUDGET_WAIT_MS",
+        "PAGEINDEX_INGEST_MODEL",
+        "PAGEINDEX_LINKED_EVIDENCE",
+        "PAGEINDEX_LLM_CALL_TIMEOUT_MS",
+        "PAGEINDEX_LLM_CONCURRENCY",
+        "PAGEINDEX_LLM_DELAY_MS",
+        "PAGEINDEX_LLM_MAX_RETRIES",
+        "PAGEINDEX_LLM_PROVIDER",
+        "PAGEINDEX_LOOKUP_MODEL_GATEWAY",
+        "PAGEINDEX_PUBLIC",
+        "PAGEINDEX_PUBLIC_URL",
+        "PAGEINDEX_RASTER_MODEL",
+        "PAGEINDEX_REFUSAL_FALLBACK_EFFORT",
+        "PAGEINDEX_REFUSAL_FALLBACK_PROVIDER",
+        "PAGEINDEX_SEARCH_EFFORT",
+        "PAGEINDEX_SLOW_CALL_MS",
+        "PAGEINDEX_STAGED_SAVE_CANARY_ID",
+        "PAGEINDEX_STAGE_LOGS",
+        "PAGEINDEX_SUMMARY_MODEL",
+        "PAGEINDEX_TOC_GEN_MAX_RETRIES",
+        "PAGEINDEX_TOC_GEN_RETRY_DELAY_MS",
+        "PAGEINDEX_TREE_FAN_OUT_CONCURRENCY",
+        "PAGEINDEX_VERIFIER_MODEL",
+        "POLL_DEADLINE_MS",
+        "POLL_WORKERS",
+        "PRIORITISE_CLAUDE",
+        "REDIS_URL",
+        "SEARCH_CACHE_TTL_SECONDS",
+        "SEARCH_CANDIDATE_TIMEOUT_MS",
+        "SEARCH_CONTEXT_BUDGET_TOKENS",
+        "SEARCH_ENTRIES_BATCH",
+        "SEARCH_HARD_CAP",
+        "SEARCH_LEAF_HITS",
+        "SEARCH_LEXICAL_ORDERING_TIMEOUT_MS",
+        "SEARCH_LOAD_CONCURRENCY",
+        "SEARCH_MAX_PROMPT_TOKENS",
+        "SEARCH_MAX_TOTAL_INPUT_TOKENS",
+        "SEARCH_PER_DOC_TOKEN_BUDGET",
+        "SEARCH_RANK_CONCURRENCY",
+        "SEARCH_REASONING_RESERVE_RATIO",
+        "SEARCH_SCOPED_CANDIDATE_CAP",
+        "SENTRY_DSN",
+        "VERCEL",
+        "VERCEL_ENV",
+        "VERCEL_GIT_COMMIT_SHA",
+        "VERCEL_OIDC_TOKEN",
+        "VERCEL_REGION",
+        "VITEST"
+      ]
+    },
+    "worker": {
+      "names": {
+        "AI_GATEWAY_API_KEY": {
+          "class": "diolog-secret",
+          "destination": true
+        },
+        "AI_GATEWAY_PROVIDERS": {
+          "class": "trust",
+          "type": "enum",
+          "values": [
+            "bedrock,google",
+            "anthropic,google",
+            "bedrock",
+            "anthropic",
+            "google"
+          ]
+        },
+        "IRIS_CALLER_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-caller"
+        },
+        "IRIS_CHAT_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_ERRAND_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_LOCAL_DEV": {
+          "class": "fixed",
+          "value": null
+        },
+        "IRIS_MODEL_EFFORT": {
+          "class": "operational",
+          "type": "enum",
+          "values": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "IRIS_MODEL_MAX_RETRIES": {
+          "class": "operational",
+          "pattern": "[0-9]{1,9}",
+          "type": "string"
+        },
+        "IRIS_RENEWAL_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-renewal"
+        },
+        "IRIS_ROUTINE_PUBLIC_KEY": {
+          "class": "cell-secret",
+          "part": "public",
+          "secret": "iris-routine"
+        },
+        "IRIS_SERVICE_KEY": {
+          "class": "cell-secret",
+          "secret": "iris-service"
+        },
+        "IRIS_WORKER_SECRET": {
+          "class": "cell-secret",
+          "secret": "iris-worker"
+        },
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": {
+          "class": "fixed",
+          "value": null
+        }
+      },
+      "secret": "cell-worker-env",
+      "values": "workerEnv",
+      "unset": [
+        "AI_BEDROCK_DIRECT",
+        "AWS_BEARER_TOKEN_BEDROCK",
+        "BEDROCK_INFERENCE_PROFILE_ARN",
+        "BEDROCK_REGION",
+        "IRIS_MODEL"
+      ]
+    }
+  },
+  "v": 1,
+  "platform": [
+    "AWS_DEFAULT_REGION",
+    "AWS_REGION",
+    "AWS_ROLE_ARN",
+    "AWS_STS_REGIONAL_ENDPOINTS",
+    "AWS_WEB_IDENTITY_TOKEN_FILE",
+    "HOME",
+    "HOSTNAME",
+    "NEXT_PHASE",
+    "NEXT_RUNTIME",
+    "PATH"
+  ]
+}

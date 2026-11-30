@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<image schemaversion="7.5" name="diolog-cell">
+    <description type="system">
+        <author>Diolog</author>
+        <contact>engineering@diolog.com.au</contact>
+        <specification>The sealed node of a Diolog cell (docs/decisions/2026-11-28-cells-image-pipeline.html). Adapted from
+            Amazon Linux's attestable-image example (github.com/amazonlinux/kiwi-image-descriptions-examples,
+            al2023/attestable-image-example, Apache 2.0).</specification>
+        <license>Apache License 2.0</license>
+    </description>
+    <preferences>
+        <version>1.0.0</version>
+        <packagemanager>dnf</packagemanager>
+        <locale>en_US</locale>
+        <keytable>us</keytable>
+        <timezone>UTC</timezone>
+        <rpm-check-signatures>true</rpm-check-signatures>
+        <!-- The rest of the cell is added by config.sh from root/: k3s, the chart and the release's images. -->
+        <type
+            image="oem"
+            filesystem="xfs"
+            kernelcmdline="console=ttyS0 rd.shell=0 systemd.getty_auto=false rd.kiwi.verity_options=panic-on-corruption nohibernate systemd.swap=0 systemd.zram=0"
+            firmware="uefi"
+            overlayroot="true"
+            overlayroot_write_partition="false"
+            overlayroot_readonly_filesystem="erofs"
+            overlayroot_readonly_partsize="6144"
+            erofscompression="lz4hc,level=12"
+            eficsm="false"
+            verity_blocks="all"
+            bootpartition="false"
+            efipartsize="200"
+            editbootinstall="edit_boot_install.sh">
+        <oemconfig>
+            <oem-resize>false</oem-resize>
+        </oemconfig>
+        <bootloader name="systemd_boot" timeout="0"/>
+        <initrd action="setup">
+            <dracut uefi="true"/>
+        </initrd>
+        <size unit="G">7</size>
+        </type>
+    </preferences>
+
+    <repository priority="2" package_gpgcheck="true" sourcetype="baseurl" customize="add-gpg-key.sh">
+            <!-- A fixed repository snapshot, so two builders get the same packages: the release script writes the GUID
+                 (a repository base: its repodata/repomd.xml answers 200, the bare directory 403, so never a mirror list)
+                 that mirrors/latest resolves to when the release is cut (build-image.sh, __AL2023_SNAPSHOT__). -->
+            <source path="https://cdn.amazonlinux.com/al2023/core/guids/__AL2023_SNAPSHOT__/$basearch/"/>
+    </repository>
+
+    <packages type="image">
+        <!-- Use ami-minimal-kernel6.12 for kernel6.12 images -->
+        <namedCollection name="core"/>
+        <namedCollection name="ami-minimal"/>
+        <package name="pciutils"/>
+        <package name="gzip"/>
+        <package name="awscli"/>
+        <package name="veritysetup"/>
+        <package name="systemd-boot"/>
+        <package name="tar"/>
+        <package name="zstd"/>
+        <package name="cryptsetup"/>
+        <package name="dracut-kiwi-verity"/>
+        <package name="dracut-kiwi-overlay"/>
+        <package name="aws-nitro-tpm-tools"/>
+        <package name="systemd-resolved"/>
+        <package name="amazon-chrony-config"/>
+        <package name="binutils"/>
+        <!-- What a cell node runs beyond the base: container runtime pieces k3s needs, and the iptables it programs. -->
+        <package name="iptables-nft"/>
+        <package name="container-selinux"/>
+        <package name="nftables"/>
+        <!-- Links EBS NVMe devices to the names they were attached as (/dev/sdf, /dev/sdg). -->
+        <package name="amazon-ec2-utils"/>
+        <package name="xfsprogs"/>
+        <package name="tpm2-tools"/>
+        <package name="openssl"/>
+        <package name="python3"/>
+        <package name="curl-minimal"/>
+        <package name="ca-certificates"/>
+        <!-- Don't install these packages -->
+        <ignore name="ec2-hibinit-agent"/>
+        <ignore name="grubby"/>
+        <ignore name="grub2-pc-modules"/>
+        <ignore name="grub2-tools"/>
+        <ignore name="grub2-efi-aa64-ec2"/>
+        <ignore name="grub2-efi-aa64"/>
+        <ignore name="grub2-efi-aa64-modules"/>
+        <ignore name="grub2-efi-x64-ec2"/>
+        <ignore name="grub2-efi-x64"/>
+        <ignore name="grub2-efi-x64-modules"/>
+        <ignore name="firewalld"/>
+        <ignore name="amazon-linux-repo-s3"/>
+        <ignore name="amazon-linux-repo-cdn"/>
+        <!-- Remove operator access by not installing these packages -->
+        <ignore name="openssh-server"/>
+        <ignore name="amazon-ssm-agent"/>
+        <ignore name="cloud-init"/>
+        <ignore name="cloud-init-cfg-ec2"/>
+        <ignore name="update-motd" />
+        <ignore name="ec2-instance-connect"/>
+    </packages>
+    <packages type="bootstrap">
+        <package name="system-release"/>
+        <package name="dnf"/>
+        <!-- Ignoring these packages forces the use of the minimal versions -->
+        <ignore name="libcurl"/>
+        <ignore name="curl"/>
+        <ignore name="gnupg2"/>
+    </packages>
+</image>

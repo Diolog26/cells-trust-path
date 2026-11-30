@@ -1,0 +1,19 @@
+{{- with .Values.hosts.preview }}
+{{- $root := $ -}}
+{{- $name := include "cell.name" $root -}}
+# The editor preview's network policy (decision 2026-11-29-cells-portal-editor-preview), in its own template so the
+# trust path's export can name what bounds the pod without the deployment beside it (decision
+# 2026-11-30-cells-export-withholding): only the ingress controller in kube-system (Traefik on k3s) reaches it, on its
+# one port. The pod itself, and what it may be given, are in portal-preview.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-portal-preview
+  labels: {{- include "cell.labels" $root | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-portal-preview } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } } }]
+      ports: [{ protocol: TCP, port: 3100 }]
+{{- end }}

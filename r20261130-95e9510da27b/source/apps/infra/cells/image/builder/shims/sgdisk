@@ -1,0 +1,22 @@
+#!/bin/bash
+# On the builder's PATH ahead of gdisk (build-image.sh): KIWI makes each partition with sgdisk -n and no GUID, so each
+# build gave the root partition a random PARTUUID, which KIWI writes into the measured initrd (.profile,
+# kiwi_rootpartuuid), and the disk a random GUID. Here a call that makes a partition also sets that partition's GUID and
+# the disk's, from SOURCE_DATE_EPOCH and the partition number, so two builders of one release make the same table.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+real=$(PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$here" | paste -sd: -) command -v sgdisk)
+[[ "${SOURCE_DATE_EPOCH:-}" =~ ^[0-9]{10}$ ]] || { echo "sgdisk shim: SOURCE_DATE_EPOCH is not set" >&2; exit 1; }
+guid() { python3 -I -c 'import sys, uuid; print(uuid.uuid5(uuid.NAMESPACE_URL, "diolog-cell-image:" + sys.argv[1] + ":" + sys.argv[2]))' "$SOURCE_DATE_EPOCH" "$1"; }
+extra=()
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[$i]}" in
+    -n) part=${args[$((i + 1))]%%:*}; extra+=(-u "$part:$(guid "partition-$part")") ;;
+    --new=*) part=${args[$i]#--new=}; part=${part%%:*}; extra+=(-u "$part:$(guid "partition-$part")") ;;
+  esac
+done
+[ ${#extra[@]} -gt 0 ] && extra+=(-U "$(guid disk)")
+# The device is the last argument; the GUIDs go before it, with the call's own options.
+last=$((${#args[@]} - 1))
+exec "$real" "${args[@]:0:$last}" ${extra[@]+"${extra[@]}"} "${args[$last]}"

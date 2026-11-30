@@ -1,0 +1,53 @@
+{
+ "k3s": {
+  "version": "v1.36.2+k3s1",
+  "binary": {
+   "url": "https://github.com/k3s-io/k3s/releases/download/v1.36.2%2Bk3s1/k3s-arm64",
+   "sha256": "1dc5fc17f15c28fa0a3f011cee28ad613f918c3d967a426e5a05d43ddb239817"
+  },
+  "images": {
+   "url": "https://github.com/k3s-io/k3s/releases/download/v1.36.2%2Bk3s1/k3s-airgap-images-arm64.tar.zst",
+   "sha256": "26a5528bb00c7beac8c88399af77c71123e74fedbba5b03c1c5ae003c838880f"
+  }
+ },
+ "crane": {
+  "version": "v0.22.1",
+  "url": "https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_arm64.tar.gz",
+  "sha256": "898c0cff975f898a33e8c4580bdafb0e7c02c7faa33374e946762f97c4ab7110"
+ },
+ "coldsnap": {
+  "version": "0.12.0"
+ },
+ "pcrCompute": {
+  "crate": "nitro-tpm-pcr-compute",
+  "version": "1.2.0",
+  "install": "cargo install --locked nitro-tpm-pcr-compute --version 1.2.0"
+ },
+ "upstream": {
+  "about": "What a sealed node runs that is not Diolog's: the cluster add-ons the Pulumi path installs (cell/src/addons.ts) and the data chart's database and cache, at the versions addons.ts and charts/data pin. Charts by sha256, images by index digest (the build pulls linux/arm64), resolved 28 November 2026.",
+  "charts": {
+   "cert-manager": {
+    "version": "v1.21.3",
+    "url": "https://charts.jetstack.io/charts/cert-manager-v1.21.3.tgz",
+    "sha256": "9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17"
+   },
+   "psmdb-operator": {
+    "version": "1.23.2",
+    "url": "https://github.com/percona/percona-helm-charts/releases/download/psmdb-operator-1.23.2/psmdb-operator-1.23.2.tgz",
+    "sha256": "80e629dc31f8cfe2615a5efb8b0d1d2ed418f25e8c0b168f981412c8594a07e9"
+   }
+  },
+  "images": {
+   "cert-manager-controller": "quay.io/jetstack/cert-manager-controller:v1.21.3@sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc",
+   "cert-manager-webhook": "quay.io/jetstack/cert-manager-webhook:v1.21.3@sha256:055ac8e9de6a0ba6763794838fe38944acc650f68ebe1b01dd8be079e580f458",
+   "cert-manager-cainjector": "quay.io/jetstack/cert-manager-cainjector:v1.21.3@sha256:083d0e906f8eb44e255fe4ff817ae54e49f9ed82e22f1011bb4e9e4f4b8a641f",
+   "cert-manager-acmesolver": "quay.io/jetstack/cert-manager-acmesolver:v1.21.3@sha256:c8c1225bb2fe8ab37a330b77f0d8c2ee6a41210fcb54fc07ca606ab9a022b8b7",
+   "cert-manager-startupapicheck": "quay.io/jetstack/cert-manager-startupapicheck:v1.21.3@sha256:1c519d4afca1413d1e4ccd78bdc756184418ab55a34569a3b3de39d32f9974e1",
+   "psmdb-operator": "docker.io/percona/percona-server-mongodb-operator:1.23.1@sha256:78c87b933e184b9af36dbb0078751862c75934c1521c33d3be4d0a38aa58dd0a",
+   "percona-server-mongodb": "docker.io/percona/percona-server-mongodb:8.0.12-4@sha256:a9a0459ea192a5e30248bb14fb4f215d2aae35e98752ab6a1eaca69a41d87aa7",
+   "percona-backup-mongodb": "docker.io/percona/percona-backup-mongodb:2.15.0@sha256:12dcba7f1b55e00eb1b49dac51427d942c221b826d621d6bfad926a9d959a7c5",
+   "valkey": "docker.io/valkey/valkey:8.1.9@sha256:d5e642b89ee060a784f322cad2daad61c35d55530c32b74ce38b73ae01cd9fb3",
+   "pod-identity-webhook": "public.ecr.aws/eks/amazon-eks-pod-identity-webhook:v0.6.19@sha256:160ec19c2222016fa28db5e5269b233368ac788ed2d76479a2730cabff3cf693"
+  }
+ }
+}

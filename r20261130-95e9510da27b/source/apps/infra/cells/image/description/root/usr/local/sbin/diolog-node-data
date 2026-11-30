@@ -1,0 +1,163 @@
+#!/usr/bin/python3 -I
+"""Opens a sealed cell's data volume under authenticated encryption keyed by the company's content key, before k3s
+(docs/decisions/2026-11-28-cells-control-path.html; the volume diolog-node-storage left unencrypted until now).
+
+The data volume outlives the node, so it could be changed while detached. Under LUKS2 with dm-integrity (aes-xts-plain64
+with an HMAC-SHA-256 tag per 4 KiB sector), a sector changed offline fails its tag and reads as an I/O error, so no file
+system or database parser sees bytes the node did not write. The volume key is a KMS data key under the company's
+content key, and KMS returns it only to this node's NitroTPM attestation (/usr/lib/diolog/attested_kms.py), so the
+volume opens only on a node running a release the company accepted and bound to it.
+
+  first boot   the volume must be blank (a fresh EBS volume reads as zeros). A data key is made, the volume formatted,
+               the key's wrapped copy kept in the LUKS2 header as a token, and XFS made inside.
+  later boots  the header is checked field by field before anything is decrypted, since LUKS2 metadata is not keyed and
+               could have been rewritten to a weaker cipher or no integrity; then KMS opens the token's wrapped key and
+               the volume is opened and checked again as the kernel mapped it.
+
+The XFS inside is checked read-only and mounted noexec, nosuid and nodev at /var/lib/diolog-data. What this does not
+stop: putting back an older copy of the whole volume, or of single sectors with their old tags, which passes the HMAC.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib", "diolog"))
+from attested_kms import Kms, Refused, run  # noqa: E402
+from held_keys import Held, custody  # noqa: E402
+
+RUN = os.environ.get("DIOLOG_RUN_DIR", "/run/diolog")
+DEVICE = os.environ.get("DIOLOG_DATA_DEVICE", "/dev/disk/by-diolog/data")
+MAPPER = os.environ.get("DIOLOG_MAPPER_DIR", "/dev/mapper")
+MOUNT = os.environ.get("DIOLOG_DATA_MOUNT", "/var/lib/diolog-data")
+NAME = "diolog-data"
+TOKEN_TYPE = "diolog-kms-v1"
+# Under held custody the volume key is wrapped under the company's master key by the host holder, and its token names no
+# KMS key (docs/decisions/2026-11-30-cells-held-data-volume.html).
+HELD_TOKEN_TYPE = "diolog-held-v1"
+CIPHER = "aes-xts-plain64"
+INTEGRITY = "hmac(sha256)"
+SECTOR = 4096
+BLANK_BYTES = 16 << 20
+
+
+def is_luks2(dev):
+    return subprocess.run(["cryptsetup", "isLuks", "--type", "luks2", dev], capture_output=True).returncode == 0
+
+
+def is_blank(dev):
+    """The first 16 MiB all zeros: no LUKS header, partition table or file system, nothing this would destroy."""
+    with open(dev, "rb") as f:
+        left = BLANK_BYTES
+        while left:
+            chunk = f.read(min(left, 1 << 20))
+            if not chunk:
+                return True
+            if chunk.count(0) != len(chunk):
+                return False
+            left -= len(chunk)
+    return True
+
+
+def checked_header(dev, cell, key_arn):
+    """The LUKS2 metadata exactly as this step writes it, or a refusal: one keyslot, one segment of the cipher and
+    integrity above, one digest binding them, one token holding the wrapped key for this cell and content key, and no
+    pending requirement (such as an interrupted re-encryption)."""
+    meta = json.loads(run(["cryptsetup", "luksDump", "--dump-json-metadata", dev]))
+    keyslots, segments, digests, tokens = (meta.get(k) or {} for k in ("keyslots", "segments", "digests", "tokens"))
+    if list(keyslots) != ["0"] or keyslots["0"].get("type") != "luks2":
+        raise Refused(f"the data volume has keyslots {sorted(keyslots)}, not the single one this cell made")
+    if list(segments) != ["0"]:
+        raise Refused("the data volume has more than one segment")
+    seg = segments["0"]
+    if (seg.get("type"), seg.get("encryption"), (seg.get("integrity") or {}).get("type"), seg.get("sector_size"), seg.get("size")) != ("crypt", CIPHER, INTEGRITY, SECTOR, "dynamic"):
+        raise Refused(f"the data volume's segment is {seg.get('encryption')} with integrity {(seg.get('integrity') or {}).get('type')}, not {CIPHER} with {INTEGRITY}")
+    if list(digests) != ["0"] or digests["0"].get("keyslots") != ["0"] or digests["0"].get("segments") != ["0"]:
+        raise Refused("the data volume's digest does not bind its one keyslot to its one segment")
+    if (meta.get("config") or {}).get("requirements"):
+        raise Refused("the data volume's header carries requirements this step does not meet")
+    if list(tokens) != ["0"]:
+        raise Refused("the data volume does not carry exactly one token")
+    tok = tokens["0"]
+    want = HELD_TOKEN_TYPE if key_arn is None else TOKEN_TYPE
+    if tok.get("type") != want or tok.get("keyslots") != ["0"]:
+        raise Refused(f"the data volume's token is {tok.get('type')!r}, not this cell's {want} key token")
+    if tok.get("cell") != cell or tok.get("contentKey") != key_arn:
+        raise Refused(f"the data volume belongs to cell {tok.get('cell')} under another content key, not this binding's")
+    if not isinstance(tok.get("wrappedKey"), str) or not re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", tok["wrappedKey"]):
+        raise Refused("the data volume's token holds no wrapped key")
+    return tok
+
+
+def checked_mapping():
+    """What the kernel mapped, read back: the same cipher with an integrity tag, not what the header claimed."""
+    status = run(["cryptsetup", "status", NAME]).decode()
+    if not re.search(rf"^\s*cipher:\s+{re.escape(CIPHER)}\s*$", status, re.M) or not re.search(rf"^\s*integrity:\s+{re.escape(INTEGRITY)}\s*$", status, re.M):
+        raise Refused(f"the mapped data volume is not {CIPHER} with {INTEGRITY} integrity")
+
+
+def open_volume(dev, key):
+    run(["cryptsetup", "open", "--type", "luks2", "--key-file", "-", dev, NAME], key)
+
+
+def main():
+    mapped = os.path.join(MAPPER, NAME)
+    opened = False
+    try:
+        with open(os.path.join(RUN, "binding.json")) as f:
+            bound = json.load(f)["binding"]
+        cell = bound["cell"]
+        # Under held custody no KMS key opens the volume: its token records none, and the host holder opens it.
+        held = custody() == "held"
+        key_arn = None if held else bound["contentKey"]
+        if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?", str(cell)):
+            raise Refused("the binding's cell is not a cell id")
+        if not os.path.exists(DEVICE):
+            raise Refused(f"no data volume at {DEVICE}")
+        with tempfile.TemporaryDirectory() as d:
+            os.chmod(d, 0o700)
+            if is_luks2(DEVICE):
+                tok = checked_header(DEVICE, cell, key_arn)
+                key = (Held("data-volume") if held else Kms(key_arn, cell, "data-volume", d)).open_key(tok["wrappedKey"])
+                open_volume(DEVICE, key)
+                opened = True
+                checked_mapping()
+                made = False
+            elif is_blank(DEVICE):
+                key, blob = (Held("data-volume") if held else Kms(key_arn, cell, "data-volume", d)).new_key()
+                # Formatting under dm-integrity writes every sector's tag first, so a first boot on a large volume
+                # takes minutes. The PBKDF guards a passphrase; this key is already 256 random bits, so it is minimal.
+                run(["cryptsetup", "luksFormat", "--type", "luks2", "--batch-mode", "--cipher", CIPHER, "--integrity", "hmac-sha256",
+                     "--sector-size", str(SECTOR), "--pbkdf", "pbkdf2", "--pbkdf-force-iterations", "1000", "--label", NAME,
+                     "--key-file", "-", DEVICE], key)
+                run(["cryptsetup", "token", "import", "--token-id", "0", DEVICE],
+                    json.dumps({"type": HELD_TOKEN_TYPE if held else TOKEN_TYPE, "keyslots": ["0"], "cell": cell, "contentKey": key_arn, "wrappedKey": blob}).encode())
+                checked_header(DEVICE, cell, key_arn)
+                open_volume(DEVICE, key)
+                opened = True
+                checked_mapping()
+                run(["mkfs.xfs", "-q", "-L", NAME, mapped])
+                made = True
+            else:
+                raise Refused("the data volume is neither this cell's encrypted volume nor blank; refusing to format over it")
+            del key
+        if run(["blkid", "-o", "value", "-s", "TYPE", mapped]).decode().strip() != "xfs":
+            raise Refused("the decrypted data volume is not XFS")
+        run(["xfs_repair", "-n", mapped])
+        os.makedirs(MOUNT, mode=0o755, exist_ok=True)
+        run(["mount", "-t", "xfs", "-o", "noexec,nosuid,nodev", mapped, MOUNT])
+        os.makedirs(os.path.join(MOUNT, "volumes"), mode=0o755, exist_ok=True)
+    except (Refused, OSError, ValueError, KeyError) as e:
+        if opened:
+            subprocess.run(["cryptsetup", "close", NAME], capture_output=True)
+        print(f"diolog-node-data: refusing the data volume: {e}", file=sys.stderr)
+        return 1
+    print(f"diolog-node-data: cell {cell}: data volume {'made' if made else 'opened'} under the content key ({CIPHER}, {INTEGRITY}) and mounted at {MOUNT}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

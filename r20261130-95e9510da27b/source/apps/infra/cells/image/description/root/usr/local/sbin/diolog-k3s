@@ -1,0 +1,16 @@
+#!/bin/bash
+# Starts k3s on a sealed cell node from what the image carries: the binary, its own images and the cell's images, loaded
+# from the image into the per-boot scratch volume, so nothing is pulled from a registry and nothing unmeasured runs.
+# The API listens on loopback only: nothing outside the node can reach it (docs/decisions/2026-11-28-cells-control-path.html).
+set -euo pipefail
+mkdir -p /var/lib/rancher/k3s/agent/images
+cp /usr/share/diolog/images/*.tar.zst /var/lib/rancher/k3s/agent/images/
+exec /usr/local/bin/k3s server \
+  --data-dir /var/lib/rancher/k3s \
+  --bind-address 127.0.0.1 --advertise-address 127.0.0.1 --tls-san 127.0.0.1 \
+  --disable-cloud-controller --disable metrics-server --disable servicelb \
+  --default-local-storage-path /var/lib/diolog-data/volumes \
+  --kube-apiserver-arg=anonymous-auth=false \
+  --disable-default-registry-endpoint \
+  --secrets-encryption \
+  --write-kubeconfig-mode 0600

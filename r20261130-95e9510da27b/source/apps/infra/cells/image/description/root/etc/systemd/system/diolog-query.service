@@ -1,0 +1,44 @@
+[Unit]
+Description=Diolog global plane: the query node, answering cells' sealed public look-ups from the index on this host
+Documentation=file:///usr/local/sbin/diolog-node-role https://github.com/Diolog26/diolog-genai/blob/staging/docs/decisions/2026-11-30-cells-query-channel.html
+Requires=diolog-node-role.service diolog-node-bind.service
+After=diolog-node-role.service diolog-node-bind.service network-online.target
+Wants=network-online.target
+# Only on the query role (an im4gn), bound by the fixed query binding.
+ConditionPathExists=/run/diolog/node-role/query
+
+[Service]
+# The key broker's image, unpacked into its own root; query-node.ts is the only thing it runs here.
+Environment=DIOLOG_HOLDER_ROOT=/run/diolog/query-root
+ExecStartPre=+/usr/local/sbin/diolog-holder-root
+RootDirectory=/run/diolog/query-root
+MountAPIVFS=yes
+BindReadOnlyPaths=/etc/resolv.conf -/run/diolog/query
+ReadOnlyPaths=/
+PrivateTmp=yes
+WorkingDirectory=/app
+# The index on this host and the token it is reached with, both set up with the index itself (O-013); until then a
+# look-up is answered sealed as the index being unavailable.
+Environment=NODE_ENV=production QUERY_PORT=8446 QUERY_INDEX_URL=http://127.0.0.1:8447 QUERY_INDEX_TOKEN_FILE=/run/diolog/query/index-token
+ExecStart=/usr/local/bin/node --import tsx src/query-node.ts
+# The TPM is the only device, for its documents; it writes nothing.
+DevicePolicy=closed
+DeviceAllow=/dev/tpmrm0 rw
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+LockPersonality=yes
+Restart=always
+RestartSec=30s
+
+[Install]
+WantedBy=multi-user.target
