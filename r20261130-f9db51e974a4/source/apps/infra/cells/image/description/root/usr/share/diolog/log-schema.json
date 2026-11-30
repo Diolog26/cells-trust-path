@@ -1,0 +1,37 @@
+{
+  "about": "The events a sealed cell's logs may carry out of the node (diolog-log-shipper and the boot steps; decisions 2026-11-30-cells-log-filter and -boot-failure-visibility). A log line leaves only when it is one JSON object whose event this names, whose every other field is one of the event's, of its kind, and within every closed list the event declares for that field. The filter (usr/lib/diolog/log_filter.py) writes each record afresh from those fields; everything else is dropped and counted. A new event, a new field, or a new value in a closed list is added here, and image/src/log-gate.ts fails a release whose code emits or names one that is not.",
+  "v": 1,
+  "kinds": {
+    "id": "[A-Za-z0-9._:-]{1,64}",
+    "op": "[A-Za-z][A-Za-z0-9]{0,63}\\.[A-Za-z][A-Za-z0-9]{0,63}",
+    "code": "[a-z0-9_-]{1,32}",
+    "count": "integer",
+    "duration": "number"
+  },
+  "events": {
+    "api.request": { "fields": { "op": "op", "kind": "code", "status": "count", "durationMs": "duration", "requestId": "id" } },
+    "api.error": { "fields": { "op": "op", "kind": "code", "status": "count", "code": "code", "requestId": "id" } },
+    "boot.failed": {
+      "fields": { "unit": "code", "stage": "code", "code": "code", "exit": "count" },
+      "values": {
+        "unit": ["node-bind", "node-storage", "holder-inputs", "node-data", "node-secrets"],
+        "stage": {
+          "node-bind": ["role", "user-data", "binding", "signature", "pcr"],
+          "node-storage": ["scratch", "data", "prepare"],
+          "holder-inputs": ["inputs", "role", "settings", "custody", "holder", "trust"],
+          "node-data": ["device", "header", "kms", "format", "mount"],
+          "node-secrets": ["binding", "store", "kms", "write"]
+        },
+        "code": [
+          "attest-failed", "aws-call-failed", "cell-mismatch", "cms-decrypt-failed", "custody-mismatch",
+          "custody-unknown", "format-failed", "fs-check-failed", "header-mismatch", "hibernation-configured",
+          "imds-unreachable", "io-failed", "kms-call-failed", "malformed", "mount-failed", "no-device", "no-key",
+          "no-key-use-log", "no-role", "no-trust-statement", "no-user-data", "not-blank", "open-failed",
+          "pcr-mismatch", "pcr-not-zero", "role-mismatch", "settings-refused", "signature-invalid",
+          "store-tag-failed", "tool-failed"
+        ]
+      },
+      "valuesOf": { "stage": "unit" }
+    }
+  }
+}

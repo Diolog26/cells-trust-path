@@ -1,0 +1,71 @@
+{{- $name := include "cell.name" . -}}
+# No pod in the cell's namespace reaches the node's instance metadata (169.254.169.254), and with it the node's AWS role.
+# The database members, the agent and the worker reach AWS through their own workload roles (serviceaccounts.yaml and the
+# data chart's), and the node's metadata hop limit of 1 would stop a pod's request even without this policy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-no-instance-metadata
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [169.254.169.254/32] } }, { ipBlock: { cidr: "::/0" } }] }]
+{{- if .Values.worker.enabled }}
+---
+# The worker answers only the cell's own API and iris-web (its errand and conversation callers).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-worker
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-worker } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-api } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-scheduler } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-iris-web } }
+      ports: [{ protocol: TCP, port: 8080 }]
+{{- end }}
+{{- if .Values.agent.enabled }}
+---
+# The agent answers the cell's iris-web, API and worker, and, while it has a public hostname, the ingress controller
+# in kube-system (Traefik on k3s); every call past /eve/v1/health still needs a signed caller token.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-agent
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-agent } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-iris-web } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-api } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-scheduler } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-worker } }
+        {{- if .Values.hosts.agent }}
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+        {{- end }}
+      ports: [{ protocol: TCP, port: 8080 }]
+{{- end }}
+{{- if .Values.pageindex.enabled }}
+---
+# The private index answers the cell's API alone (its web role and scheduler), which holds the company's vault credential.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-pageindex
+  labels: {{- include "cell.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-pageindex } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-api } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }}-scheduler } }
+      ports: [{ protocol: TCP, port: 8443 }]
+{{- end }}

@@ -1,0 +1,20 @@
+{
+  "id": "r20261130-f9db51e974a4",
+  "publishedAt": "2026-11-30T12:29:41Z",
+  "pcr4": "9972d1b27871144415772870310e8aa76eb1c9912c0493076ac8c1a2d9e05bf479060eaf55cb56ca9339fa1d2de006c1",
+  "pcr12": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "source": "f9db51e974a4a4569145d693e36b8e1bf646576a",
+  "amis": {
+    "ap-southeast-2": "ami-07f0d5b203e781c4d"
+  },
+  "images": {
+    "agent": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/agent@sha256:51e6d4d236ba99bea3de944c1e80d38e46fbf55ed978cdc58a083970f18496c7",
+    "api": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/api@sha256:da303b0eec39b536adb40f368ce677e6209e390a97bbb091cc10ddcbec5e1dee",
+    "iris-web": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/iris-web@sha256:0d00acd0fa423d5c51f872a3a6cba77d437b2fc4efba0da13155ed35e2a6210b",
+    "key-broker": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/key-broker@sha256:866202ea939d95d61ee1e386da1b1a6bfba9afe7d0f1ab3352c76d0d2cceb21e",
+    "mongo-keys": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/mongo-keys@sha256:5a3b75fb6b96fe3eb47362446a81bd603c037240b9cfa66cf17d56ec1d9b41d6",
+    "pageindex": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/pageindex@sha256:ca48ade29903f0829ab54cc9a75d5ae62cef398d62ae9197902fe44625b11c76",
+    "portal": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/portal@sha256:0a5aed443a8bfe67b92c5f2c9d46f09625353622ef05066a883d5c61e4a55819",
+    "worker": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/worker@sha256:f8f5aeb5df4e7bbb80f171cbf358842285091fcc23411a7cbba501b001d4f3f6"
+  }
+}

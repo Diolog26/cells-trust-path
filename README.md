@@ -9,6 +9,7 @@ and the release's entries in Sigstore's public log. The image itself and Diolog'
 | [`r20261129-217195fc81cc`](r20261129-217195fc81cc/) | 30 November 2026 | release 4186023094, export 4186763332 |
 | [`r20261130-95e9510da27b`](r20261130-95e9510da27b/) | 30 November 2026 | release 4187079145, export 4187096571 |
 | [`r20261130-f3c72f771a66`](r20261130-f3c72f771a66/) | 30 November 2026 | release 4188283634, export 4188333174 |
+| [`r20261130-f9db51e974a4`](r20261130-f9db51e974a4/) | 30 November 2026 | release 4189009424, export 4189944918 |
 
 ## Checking a release
 

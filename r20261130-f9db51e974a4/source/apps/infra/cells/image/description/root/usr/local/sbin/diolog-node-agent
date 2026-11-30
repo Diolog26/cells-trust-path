@@ -1,0 +1,1036 @@
+#!/usr/bin/python3 -I
+"""Applies a sealed cell's signed settings document to the charts the image carries (docs/decisions/
+2026-11-28-cells-control-path.html, decided A).
+
+Everything that runs on a sealed node comes from the measured image: k3s, the charts, every container image and this
+agent. Diolog sends only data: one settings document per cell, signed by Diolog's settings key, whose public half is
+in the image. The agent checks it and renders the charts' values through the schema the image carries
+(/usr/share/diolog/settings-schema.json), which lists every value a document may set and its pattern, so a document
+cannot name an image, a command, an environment variable, a volume, a privilege or a workload. The images come from
+the image's own list, never from the document. Each pattern that names an AWS account takes it from the account the
+image pins (/usr/share/diolog/diolog-account), and so does the settings bucket the agent fetches from, which is
+worked out from that pin and the cell in the node's binding rather than configured anywhere, so a role, queue or
+profile in another account is refused however the document spells it.
+
+Settings that decide who can read the company's data are trust-bearing: the cell and its companies, the content key,
+the token issuers, the backup, mail and model destinations, whether the database is in the cell. The schema marks
+them; their values are countersigned by the company's settings key, whose public half is in the node's verified
+binding (diolog-node-bind), and the agent refuses a document whose trust-bearing values that signature does not
+cover. Where the binding names a value itself (the cell, the content key), the document must agree with it.
+
+The company countersigns a trust set under a rising trust sequence, and a countersigned set stays valid as a signature
+for ever, so the agent also asks the company's own acceptor (its address is in the binding, in the company's account)
+which set is current: the acceptor signs a fresh statement naming the current trust sequence and countersignature,
+and a document carrying any other is refused. When the acceptor cannot be reached, no new document is applied and the
+cell keeps running the one it has.
+
+Each workload's environment comes only from the image's environment schema (usr/share/diolog/env-schema.json,
+decision 2026-11-28-cells-environment), in four classes: operational and trust-bearing values in the document (the
+trust-bearing ones countersigned like the charts'), cell secrets the node generated itself (diolog-node-secrets, under
+the content key), and Diolog secrets read from the cell's own SSM path and checked against the SHA-256 the signed
+document carries. A name the schema fixes is set to its fixed value, or left unset; any other name is refused.
+
+A document older than the one applied (a lower sequence, or the same sequence with other bytes) is refused. The
+applied document's digest is written to /run/diolog/settings-applied.json and to a ConfigMap the cell reports.
+
+  diolog-node-agent apply                 fetch the cell's document and apply it
+  diolog-node-agent apply-file DOC SIG    apply a document from files (first boot from a local copy, and the tests)
+  diolog-node-agent check DOC             schema check only, against the binding in --binding or the node's
+  diolog-node-agent trust-message DOC     print the bytes the company countersigns, base64
+"""
+import base64
+import calendar
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+TRUST_CONTEXT = b"diolog-trust-v1:"
+TRUST_CURRENT_CONTEXT = b"diolog-trust-current-v1:"
+FRESH_SECONDS = 900
+# Where the image's pinned account id stands in the schema's patterns.
+ACCOUNT_TOKEN = "__DIOLOG_ACCOUNT__"
+SHARE = os.environ.get("DIOLOG_SHARE", "/usr/share/diolog")
+RUN = os.environ.get("DIOLOG_RUN_DIR", "/run/diolog")
+STATE = os.environ.get("DIOLOG_AGENT_STATE", "/var/lib/diolog-data/node-agent/state.json")
+MANIFESTS = os.environ.get("DIOLOG_MANIFESTS", "/var/lib/rancher/k3s/server/manifests")
+CONFIG = os.environ.get("DIOLOG_AGENT_CONFIG", "/etc/diolog/node-agent.json")
+HOLDER_SOCKET = os.environ.get("DIOLOG_HOLDER_SOCKET", "/run/diolog/holder/holder.sock")
+TOP = {"v", "cell", "sequence", "issuedAt", "ring", "values", "env", "secretDigests", "trustSequence", "trustSignature", "certificates"}
+# The certificates for the node's identity keys (C-015, docs/plans/cells-sealed-identity.md) and the CAs of the two
+# Diolog services they meet: all four, or none before the node is certified.
+CERTIFICATES = {"globalClient", "globalWebClient", "guardian", "globalPlaneCa", "guardianClientCa"}
+PEM_CERTS = re.compile(r"(-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\n?)+", re.ASCII)
+
+
+class Refused(Exception):
+    pass
+
+
+# The one filter, found from this script's own place so that isolated mode (-I) imports nothing from the working
+# directory or the environment. Its boot.failed record is written only by the holder-inputs run, which a sealed node
+# boots through (diolog-holder-inputs.service): the refusals below keep the lines they have always printed to the
+# journal, and the record names only the unit, the stage it reached and a declared reason code, so a node that will
+# not finish booting says why on the serial console (decision
+# docs/decisions/2026-11-30-cells-boot-failure-visibility.html). The apply run is a timer on a booted node, whose
+# refusals the log shipper already carries.
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib", "diolog"))
+from log_filter import boot_step  # noqa: E402
+
+refuse = boot_step("holder-inputs", Refused)
+
+
+def unrecorded(e):
+    """A holder-inputs refusal with its record: each stage records its own where it refuses, and what is left comes from
+    the shared directory checks while the inputs are written (safe_dir), so it is recorded as that."""
+    if getattr(e, "recorded", False):
+        return e
+    return refuse("inputs", "io-failed", str(e))
+
+
+def canonical(o):
+    return json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+
+
+def load_json(path, what):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        raise Refused(f"{what} cannot be read: {e}")
+
+
+def diolog_account():
+    """The AWS account whose cells this image is built for, pinned in the image (usr/share/diolog/diolog-account) and
+    measured with it, so what the agent checks a role, queue or profile against cannot be told to it. The production
+    image pins Diolog's; a research build pins the researcher's own (apps/infra/cells/research/README.md)."""
+    try:
+        with open(os.path.join(SHARE, "diolog-account")) as f:
+            account = f.read().strip()
+    except OSError as e:
+        raise Refused(f"the image's account pin cannot be read: {e}")
+    if not re.fullmatch(r"[0-9]{12}", account, re.ASCII):
+        raise Refused("the image's account pin is not a 12-digit AWS account id")
+    return account
+
+
+def with_account(value, account):
+    """The pinned account in place of __DIOLOG_ACCOUNT__ in every string of a document the image carries: the schema's
+    patterns for the roles, queues and profiles a settings document may name. The image is built for one account and
+    says which, so the account is never written out twice."""
+    if isinstance(value, str):
+        return value.replace(ACCOUNT_TOKEN, account)
+    if isinstance(value, list):
+        return [with_account(v, account) for v in value]
+    if isinstance(value, dict):
+        return {k: with_account(v, account) for k, v in value.items()}
+    return value
+
+
+def agent_config():
+    """The agent's configuration: the cell's region and the name of the settings key in the image's share."""
+    return load_json(CONFIG, "the agent's configuration")
+
+
+def settings_source(bound):
+    """Where this cell's settings document and trust statement are published, worked out rather than configured: the
+    release stack's settings bucket in the account the image pins (registry/src/settings-policies.ts
+    settingsBucketName, cluster/src/cluster.ts settingsBucketFor, which grants the node read on this cell's objects
+    alone), and the cell from the node's verified binding. Nothing the cell is sent names the bucket, so nothing it is
+    sent can move where the agent fetches from, and no file in the measured image carries the name."""
+    cell = bound["cell"]
+    if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?", cell, re.ASCII):
+        raise Refused("the binding's cell is not a cell id")
+    return f"s3://diolog-cells-settings-{diolog_account()}/cells/{cell}"
+
+
+def settings_schema():
+    """The settings schema with the image's account filled in, so every pattern names the account the image pins."""
+    return with_account(load_json(os.path.join(SHARE, "settings-schema.json"), "the settings schema"), diolog_account())
+
+
+def leaves(tree, prefix=""):
+    """Every leaf of a values tree as (dotted path, value). A list or a scalar is a leaf; an object is walked."""
+    if isinstance(tree, dict):
+        for k, v in tree.items():
+            if not isinstance(k, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", k, re.ASCII):
+                raise Refused(f"a values key at {prefix or 'the top'} is not a plain name")
+            yield from leaves(v, f"{prefix}.{k}" if prefix else k)
+    else:
+        yield prefix, tree
+
+
+def match_field(schema_fields, path):
+    """The schema entry for a path. An entry whose name ends in .* covers one key of any name below it (a map)."""
+    if path in schema_fields:
+        return path, schema_fields[path]
+    head, _, last = path.rpartition(".")
+    star = head + ".*" if head else None
+    if star and star in schema_fields and re.fullmatch(schema_fields[star].get("key", r"[a-z0-9-]{1,64}"), last, re.ASCII):
+        return star, schema_fields[star]
+    return None, None
+
+
+def check_value(name, spec, value):
+    t = spec["type"]
+    if t == "const":
+        ok = value == spec["value"]
+    elif t == "bool":
+        ok = isinstance(value, bool)
+    elif t == "int":
+        ok = isinstance(value, int) and not isinstance(value, bool) and spec.get("min", 0) <= value <= spec.get("max", 2**31)
+    elif t == "enum":
+        ok = value in spec["values"]
+    elif t == "string":
+        ok = isinstance(value, str) and re.fullmatch(spec["pattern"], value, re.ASCII) is not None
+    elif t == "strings":
+        ok = (isinstance(value, list) and len(value) <= spec.get("maxItems", 16)
+              and all(isinstance(v, str) and re.fullmatch(spec["pattern"], v, re.ASCII) for v in value))
+    else:
+        raise Refused(f"the schema gives {name} an unknown type {t}")
+    if not ok:
+        raise Refused(f"the value at {name} is not allowed")
+
+
+def validate_env(doc, env_schema, trust, held=False):
+    """The document's environment: only operational and trust-bearing names of each image, each matching its pattern;
+    the trust-bearing ones join the values the company countersigns. secretDigests names only Diolog secrets. Where the
+    company holds its own key, no name the schema marks as a log or error destination is taken, countersigned or not:
+    logs leave such a cell only through the node's filter (decision 2026-11-30-cells-log-filter)."""
+    env = doc["env"]
+    images = env_schema["images"]
+    if not isinstance(env, dict) or not set(env) <= set(images):
+        raise Refused("the settings document's env names an image the environment schema does not have")
+    for image, names in env.items():
+        if not isinstance(names, dict):
+            raise Refused(f"the settings document's env for {image} is not a map")
+        for name, value in names.items():
+            spec = images[image]["names"].get(name)
+            if spec is None:
+                raise Refused(f"{image} may not be given {name}: the environment schema does not list it")
+            if spec["class"] not in ("operational", "trust"):
+                raise Refused(f"{image} may not be given {name} in the document: it is a {spec['class']}")
+            if held and spec.get("logs"):
+                raise Refused(f"{image} may not be given {name}: a cell whose company holds its key sends logs only through the node's filter")
+            check_value(f"env:{image}.{name}", spec, value)
+            if spec["class"] == "trust":
+                trust[f"env:{image}.{name}"] = value
+    digests = doc["secretDigests"]
+    if not isinstance(digests, dict):
+        raise Refused("the settings document's secretDigests is not a map")
+    for key, digest in digests.items():
+        image, _, name = key.partition("/")
+        spec = images.get(image, {}).get("names", {}).get(name)
+        if not spec or spec["class"] != "diolog-secret":
+            raise Refused(f"secretDigests names {key}, which is not a Diolog secret in the environment schema")
+        if held and spec.get("logs"):
+            raise Refused(f"secretDigests names {key}: a cell whose company holds its key sends logs only through the node's filter")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise Refused(f"the digest for {key} is not a SHA-256")
+        # A key that chooses where content or logs go (a store, a log organisation, a model account) is the company's to
+        # approve: its digest joins the countersigned set, so a new key is a new countersignature.
+        if spec.get("destination"):
+            trust[f"env-secret:{key}"] = digest
+
+
+def validate(doc, schema, binding, env_schema):
+    """Checks a document against the schemas and the binding, and returns its trust-bearing values."""
+    if not isinstance(doc, dict) or set(doc) != TOP:
+        raise Refused("the settings document must have exactly the fields " + ", ".join(sorted(TOP)))
+    if doc["v"] != "1":
+        raise Refused("the settings document is not version 1")
+    if doc["cell"] != binding["cell"]:
+        raise Refused(f"the settings document is for cell {doc['cell']}, but this node is bound to {binding['cell']}")
+    if not isinstance(doc["sequence"], int) or isinstance(doc["sequence"], bool) or doc["sequence"] < 1:
+        raise Refused("the settings document's sequence is not a positive integer")
+    if not isinstance(doc["trustSequence"], int) or isinstance(doc["trustSequence"], bool) or doc["trustSequence"] < 1:
+        raise Refused("the settings document's trustSequence is not a positive integer")
+    if not isinstance(doc["issuedAt"], str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", doc["issuedAt"], re.ASCII):
+        raise Refused("the settings document's issuedAt is not a UTC time")
+    if not isinstance(doc["ring"], int) or isinstance(doc["ring"], bool) or not 0 <= doc["ring"] <= 9:
+        raise Refused("the settings document's ring is not 0 to 9")
+    values = doc["values"]
+    if not isinstance(values, dict) or set(values) != set(schema["charts"]):
+        raise Refused("the settings document must give values for exactly the charts " + ", ".join(sorted(schema["charts"])))
+    trust = {}
+    for chart, tree in values.items():
+        fields = schema["charts"][chart]["fields"]
+        seen = set()
+        for path, value in leaves(tree):
+            name, spec = match_field(fields, path)
+            if spec is None:
+                raise Refused(f"{chart} values may not set {path}")
+            if spec.get("node"):
+                raise Refused(f"{chart} values may not set {path}: the node sets it")
+            check_value(f"{chart}:{path}", spec, value)
+            if "equals" in spec and (spec["equals"] not in binding or value != binding[spec["equals"]]):
+                raise Refused(f"{chart}:{path} must be this node's {spec['equals']}")
+            if spec.get("trust"):
+                trust[f"{chart}:{path}"] = value
+            seen.add(name)
+        for name, spec in fields.items():
+            if spec.get("required") and name not in seen:
+                raise Refused(f"{chart} values must set {name}")
+    held = binding.get("v") == "2" or values.get("data", {}).get("keyBroker", {}).get("custody") == "held"
+    validate_env(doc, env_schema, trust, held)
+    certs = doc["certificates"]
+    if not isinstance(certs, dict) or (certs and set(certs) != CERTIFICATES):
+        raise Refused("the settings document's certificates must be all of " + ", ".join(sorted(CERTIFICATES)) + ", or none")
+    for name, pem in certs.items():
+        if not isinstance(pem, str) or len(pem) > 16384 or not PEM_CERTS.fullmatch(pem):
+            raise Refused(f"the settings document's {name} certificate is not PEM")
+    trust["cell"] = doc["cell"]
+    trust["trustSequence"] = doc["trustSequence"]
+    return trust
+
+
+# What a company's acceptor checks of Diolog's proposal (cell/src/acceptor.cjs verifyTrustProposal), checked here for a
+# cell with no acceptor, whose admins approve the digest on their phones: every role this cell's workload-identity roles,
+# in the account the image pins, the backup and mail buckets this cell's, and no KMS key at all.
+CELL_BUCKETS = {"data:mongo.percona.backup.bucket": "backups", "app:mail.bucket": "mail"}
+
+
+def check_cell_scope(trust, cell, account):
+    role = re.compile(rf"arn:aws:iam::{re.escape(account)}:role/diolog-cell-{re.escape(cell)}-wi-(backup|bedrock|dns|api)", re.ASCII)
+    for name, value in trust.items():
+        for v in value if isinstance(value, list) else [value]:
+            if not isinstance(v, str):
+                continue
+            if v.startswith("arn:aws:iam:") and not role.fullmatch(v):
+                raise Refused(f"{name} names a role that is not this cell's")
+            if v.startswith("arn:aws:kms:"):
+                raise Refused(f"{name} names a KMS key, and a key-holding cell has none")
+    for name, kind in CELL_BUCKETS.items():
+        if name in trust and not re.fullmatch(rf"diolog-cell-{re.escape(cell)}-{kind}-[a-z0-9]{{1,40}}", str(trust[name]), re.ASCII):
+            raise Refused(f"{name} is not this cell's bucket")
+
+
+def trust_message(trust):
+    return TRUST_CONTEXT + canonical(trust)
+
+
+def verify(public_key_der_or_pem, message, signature, digest):
+    """ECDSA verification with openssl: Diolog's settings key (P-256, SHA-256) or the company's (P-384, SHA-384)."""
+    with tempfile.TemporaryDirectory() as d:
+        key = os.path.join(d, "key.pem")
+        if isinstance(public_key_der_or_pem, bytes):
+            b64 = base64.b64encode(public_key_der_or_pem).decode()
+            public_key_der_or_pem = "-----BEGIN PUBLIC KEY-----\n" + "\n".join(b64[i:i + 64] for i in range(0, len(b64), 64)) + "\n-----END PUBLIC KEY-----\n"
+        with open(key, "w") as f:
+            f.write(public_key_der_or_pem)
+        with open(os.path.join(d, "sig"), "wb") as f:
+            f.write(signature)
+        with open(os.path.join(d, "msg"), "wb") as f:
+            f.write(message)
+        r = subprocess.run(["openssl", "dgst", f"-{digest}", "-verify", key, "-signature", os.path.join(d, "sig"), os.path.join(d, "msg")], capture_output=True)
+        return r.returncode == 0
+
+
+def is_v2(bound):
+    """A binding for a company that holds its own key with no AWS account (decision 2026-11-30-cells-held-binding)."""
+    return isinstance(bound, dict) and bound.get("v") == "2"
+
+
+def holder_trust():
+    """The company's verified chain head, from the host holder over its root-only socket (decision
+    2026-11-30-cells-v2-settings): its sequence and the digest of the trust message the admins approved. The holder
+    answers only once it holds the key, so its floor is the one the company's other holder handed over."""
+    import http.client
+    import socket as socketlib
+
+    class Unix(http.client.HTTPConnection):
+        def connect(self):
+            self.sock = socketlib.socket(socketlib.AF_UNIX, socketlib.SOCK_STREAM)
+            self.sock.settimeout(15)
+            self.sock.connect(HOLDER_SOCKET)
+    c = Unix("holder", timeout=15)
+    try:
+        c.request("GET", "/trust")
+        r = c.getresponse()
+        status, body = r.status, r.read()
+    except (OSError, http.client.HTTPException) as e:
+        raise Refused(f"the holder could not be asked for the company's trust: {e}")
+    finally:
+        c.close()
+    if status == 503:
+        raise Refused("the holder holds no key yet, so it cannot vouch for the company's trust")
+    if status != 200:
+        raise Refused(f"the holder answered {status} for the company's trust")
+    try:
+        head = json.loads(body)
+    except ValueError:
+        raise Refused("the holder's answer is not JSON")
+    if not isinstance(head.get("trustDigest"), str) or not re.fullmatch(r"[0-9a-f]{64}", head["trustDigest"], re.ASCII):
+        raise Refused("the company's chain approves no trust-bearing settings yet")
+    return head
+
+
+def current_trust(bound):
+    """The company acceptor's signed statement of which trust set is current, fetched now from the company's account."""
+    url = bound["acceptorUrl"] + "?trust=current"
+    r = subprocess.run(["curl", "--fail", "--silent", "--show-error", "--max-time", "20", "--proto", "=https", "--tlsv1.2", url], capture_output=True)
+    if r.returncode != 0:
+        raise Refused(f"the company's acceptor did not say which trust set is current: {r.stderr.decode(errors='replace').strip()}")
+    try:
+        body = json.loads(r.stdout)
+        statement, signature = body["statement"], b64(body["signature"], "the acceptor's signature")
+    except (ValueError, KeyError, TypeError):
+        raise Refused("the company's acceptor answered with something other than its statement")
+    if not isinstance(statement, dict) or set(statement) != {"v", "cell", "trustSequence", "trustSignature", "issuedAt"} or statement["v"] != "1":
+        raise Refused("the company's acceptor statement is not version 1")
+    if not verify(b64(bound["settingsPublicKey"], "the binding's settings key"), TRUST_CURRENT_CONTEXT + canonical(statement), signature, "sha384"):
+        raise Refused("the statement of the current trust set is not signed by the company's settings key")
+    if statement["cell"] != bound["cell"]:
+        raise Refused("the company's acceptor statement is for another cell")
+    try:
+        said = calendar.timegm(time.strptime(statement["issuedAt"], "%Y-%m-%dT%H:%M:%SZ"))
+    except (ValueError, TypeError):
+        raise Refused("the company's acceptor statement has no time")
+    if abs(time.time() - said) > FRESH_SECONDS:
+        raise Refused("the company's acceptor statement is not fresh")
+    return statement
+
+
+def b64(s, what):
+    try:
+        return base64.b64decode(s, validate=True)
+    except (ValueError, TypeError):
+        raise Refused(f"{what} is not base64")
+
+
+def namespace_for(cell):
+    """The cell's namespace, from the cell the node is bound to and never from the document, so a document cannot put
+    the charts in kube-system or beside the node's own add-ons."""
+    return f"cell-{cell}"
+
+
+def render(doc, schema, images, region, binding):
+    """The HelmChart manifests k3s applies, with the image's own charts and images and the node's own values."""
+    manifests = {}
+    namespace = namespace_for(doc["cell"])
+    labels = {"diolog.com.au/cell": doc["cell"], "diolog.com.au/ring": str(doc["ring"]), "diolog.com.au/workload-identity": "enabled"}
+    manifests["diolog-cell-namespace.yaml"] = {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": namespace, "labels": labels}}
+    # Held custody as validate() reads it: a v2 binding is the company's own, so Diolog's settings cannot say otherwise.
+    held = binding.get("v") == "2" or doc["values"].get("data", {}).get("keyBroker", {}).get("custody") == "held"
+    for chart, tree in doc["values"].items():
+        values = json.loads(json.dumps(tree))
+        for path, spec in schema["charts"][chart]["fields"].items():
+            source = spec.get("node")
+            if not source:
+                continue
+            # A node value that goes with an optional block (the edge's origin secret) is set only when the block is.
+            if spec.get("ifPresent") and not path_present(values, spec["ifPresent"]):
+                continue
+            if source.startswith("image:"):
+                value = images.get(source[len("image:"):])
+                if not value or not re.fullmatch(r"[a-z0-9./-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}", value, re.ASCII):
+                    raise Refused(f"the image carries no pinned image for {source}")
+            elif source.startswith("const:"):
+                value = source[len("const:"):]
+            elif source == "custody:browser-reports":
+                # A browser reports errors to Diolog's GlitchTip only where Diolog may read them: never where the company
+                # holds its own key, since a report from the browser would pass no filter (decision 2026-11-30-cells-log-filter).
+                value = "off" if held else "on"
+            elif source.startswith("diolog-ssm:"):
+                # Diolog's own lock on the cell's distribution (the edge's origin secret, C-035), from the cell's SSM
+                # path, which only this node may read: it decides nothing about who reads the company's data, so it
+                # carries no digest in the document and changes without a new one.
+                value = node_ssm_secret(doc["cell"], region, source[len("diolog-ssm:"):])
+            else:
+                raise Refused(f"the schema gives {path} an unknown node source")
+            set_path(values, path, value)
+        with open(os.path.join(SHARE, "charts", f"{chart}.tgz"), "rb") as f:
+            content = base64.b64encode(f.read()).decode()
+        manifests[f"diolog-cell-{chart}.yaml"] = {
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+            "metadata": {"name": f"diolog-cell-{chart}", "namespace": "kube-system"},
+            "spec": {"chartContent": content, "targetNamespace": namespace, "valuesContent": json.dumps(values, sort_keys=True)},
+        }
+    return manifests
+
+
+def path_present(tree, dotted):
+    node = tree
+    for k in dotted.split("."):
+        if not isinstance(node, dict) or k not in node:
+            return False
+        node = node[k]
+    return True
+
+
+def set_path(tree, dotted, value):
+    keys = dotted.split(".")
+    node = tree
+    for k in keys[:-1]:
+        node = node.setdefault(k, {})
+    node[keys[-1]] = value
+
+
+def node_ssm_secret(cell, region, name):
+    """A Diolog value the node reads from its cell's SSM path: 32 to 128 letters and digits, or refused."""
+    if not re.fullmatch(r"[a-z0-9-]{1,32}/[a-z0-9-]{1,64}", name, re.ASCII):
+        raise Refused(f"{name} is not a node secret name")
+    param = f"/diolog-cell-{cell}/secrets/{name}"
+    r = subprocess.run(["aws", "ssm", "get-parameter", "--region", region, "--name", param, "--with-decryption", "--query", "Parameter.Value", "--output", "text"], capture_output=True)
+    if r.returncode != 0:
+        raise Refused(f"{param} has not been delivered: {r.stderr.decode(errors='replace').strip()[:200]}")
+    value = r.stdout.decode().rstrip("\n")
+    if not re.fullmatch(r"[A-Za-z0-9]{32,128}", value, re.ASCII):
+        raise Refused(f"{param} is not 32 to 128 letters and digits")
+    return value
+
+
+def diolog_secret(cell, region, image, name, digest):
+    """A Diolog secret from the cell's own SSM path, refused unless it is the value the signed document names."""
+    param = f"/diolog-cell-{cell}/secrets/{image}/{name}"
+    r = subprocess.run(["aws", "ssm", "get-parameter", "--region", region, "--name", param, "--with-decryption", "--query", "Parameter.Value", "--output", "text"], capture_output=True)
+    if r.returncode != 0:
+        raise Refused(f"{param} could not be read: {r.stderr.decode(errors='replace').strip()}")
+    value = r.stdout.decode().rstrip("\n")
+    if hashlib.sha256(value.encode()).hexdigest() != digest:
+        raise Refused(f"{param} is not the value the signed document names")
+    return value
+
+
+def resolve_addon_value(value, images, namespace):
+    """An add-on value from addons.json: an image reference, or a part of one, from the image's own images.json, or the
+    cell's namespace; anything else as written."""
+    if isinstance(value, dict):
+        return {k: resolve_addon_value(v, images, namespace) for k, v in value.items()}
+    if isinstance(value, list):
+        return [resolve_addon_value(v, images, namespace) for v in value]
+    if not isinstance(value, str) or not value.startswith("@"):
+        return value
+    if value == "@cell-namespace":
+        return namespace
+    kind, _, name = value[1:].partition(":")
+    ref = images.get(name)
+    m = re.fullmatch(r"([a-z0-9./-]+):([A-Za-z0-9._-]+)@(sha256:[0-9a-f]{64})", ref or "", re.ASCII)
+    if not m:
+        raise Refused(f"the image carries no pinned upstream image {name}")
+    if kind == "repository":
+        return m.group(1)
+    if kind == "digest":
+        return m.group(3)
+    if kind == "tag-and-digest":
+        return f"{m.group(2)}@{m.group(3)}"
+    if kind == "image":
+        return ref
+    raise Refused(f"addons.json names an unknown value {value}")
+
+
+def render_addons(doc, images):
+    """The cluster add-ons' upstream charts (addons.json), from the image at the versions it pins, with fixed values: the
+    Pulumi path installs the same with cell/src/addons.ts. Nothing in the settings document reaches them."""
+    with open(os.path.join(SHARE, "addons.json")) as f:
+        addons = json.load(f)["charts"]
+    namespace = namespace_for(doc["cell"])
+    manifests = {}
+    for name, spec in sorted(addons.items()):
+        if not re.fullmatch(r"[a-z0-9-]{1,40}", name):
+            raise Refused(f"addons.json names a chart {name!r}")
+        with open(os.path.join(SHARE, "charts", "vendor", f"{name}.tgz"), "rb") as f:
+            content = base64.b64encode(f.read()).decode()
+        values = resolve_addon_value(spec["values"], images, namespace)
+        manifests[f"diolog-addon-{name}.yaml"] = {
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+            "metadata": {"name": f"diolog-addon-{name}", "namespace": "kube-system"},
+            "spec": {"chartContent": content, "targetNamespace": resolve_addon_value(spec["namespace"], images, namespace), "createNamespace": True,
+                     "valuesContent": json.dumps(values, sort_keys=True)},
+        }
+    return manifests
+
+
+def public_der(pem, kind):
+    """A public key's DER SubjectPublicKeyInfo, from a certificate or a public key, by openssl."""
+    if kind == "certificate":
+        pem = run_openssl(["x509", "-noout", "-pubkey"], pem).decode()
+    return run_openssl(["pkey", "-pubin", "-outform", "DER"], pem)
+
+
+def run_openssl(args, data):
+    r = subprocess.run(["openssl", *args], input=data.encode(), capture_output=True)
+    if r.returncode != 0:
+        raise Refused(f"openssl {args[0]} could not read it: {r.stderr.decode(errors='replace').strip()[:200]}")
+    return r.stdout
+
+
+def render_certificates(doc, schema):
+    """The TLS Secrets for the node's identity: each certificate with the sealed key it is for, refused unless the
+    certificate's key is the node's own, and the CA each side checks the other with. None before the node is certified."""
+    certs = doc["certificates"]
+    if not certs:
+        return {}
+    namespace = namespace_for(doc["cell"])
+    fields = schema["charts"]["app"]["fields"]
+    names = {k: fields[f]["value"] for k, f in (("global", "globalData.tlsSecret"), ("globalWeb", "globalData.webTlsSecret"), ("guardian", "guardianIngress.tlsSecret"), ("guardianCa", "guardianIngress.clientCaSecret"))}
+    keys = {}
+    for cert, key in (("globalClient", "global-client"), ("globalWebClient", "global-web-client"), ("guardian", "guardian-server")):
+        base = os.path.join(RUN, "secrets", "cell", key)
+        if not (os.path.isfile(base + ".private") and os.path.isfile(base + ".public")):
+            raise Refused(f"the identity key {key} has not been generated on this node")
+        with open(base + ".public") as f:
+            if public_der(certs[cert], "certificate") != public_der(f.read(), "key"):
+                raise Refused(f"the {cert} certificate is not for this node's {key} key")
+        with open(base + ".private") as f:
+            keys[cert] = f.read()
+
+    def secret(name, data, kind="Opaque"):
+        return {"apiVersion": "v1", "kind": "Secret", "type": kind, "metadata": {"name": name, "namespace": namespace},
+                "data": {k: base64.b64encode(v.encode()).decode() for k, v in sorted(data.items())}}
+    return {
+        "diolog-cell-global-tls.yaml": secret(names["global"], {"tls.crt": certs["globalClient"], "tls.key": keys["globalClient"], "ca.crt": certs["globalPlaneCa"]}),
+        # The web pods' own (decision 2026-11-29-cells-web-listener), scoped by the front door to two paths.
+        "diolog-cell-global-web-tls.yaml": secret(names["globalWeb"], {"tls.crt": certs["globalWebClient"], "tls.key": keys["globalWebClient"], "ca.crt": certs["globalPlaneCa"]}),
+        "diolog-cell-guardian-tls.yaml": secret(names["guardian"], {"tls.crt": certs["guardian"], "tls.key": keys["guardian"]}, "kubernetes.io/tls"),
+        "diolog-cell-guardian-ca.yaml": secret(names["guardianCa"], {"ca.crt": certs["guardianClientCa"]}),
+    }
+
+
+def render_env(doc, env_schema, region):
+    """Each workload's environment Secret, from the schema alone."""
+    manifests = {}
+    namespace = namespace_for(doc["cell"])
+    app_secrets = doc["values"].get("app", {}).get("secrets", {})
+    for image, entry in env_schema["images"].items():
+        if not app_secrets.get(entry["values"]):
+            continue
+        data = {}
+        for name, spec in entry["names"].items():
+            cls = spec["class"]
+            if cls in ("operational", "trust"):
+                if name in doc["env"].get(image, {}):
+                    data[name] = doc["env"][image][name]
+                elif spec.get("required"):
+                    raise Refused(f"{image} needs {name}, and the document does not give it")
+            elif cls == "fixed":
+                if spec.get("value") is not None:
+                    data[name] = spec["value"]
+            elif cls == "cell-secret":
+                # One secret may serve several images (the API and iris-web share the session key), and a key pair's
+                # halves go to different ones: <secret>, or <secret>.private and <secret>.public.
+                secret = spec["secret"] + (f".{spec['part']}" if spec.get("part") else "")
+                f = os.path.join(RUN, "secrets", "cell", secret)
+                if not re.fullmatch(r"[a-z0-9-]{1,64}(\.(private|public))?", secret) or not os.path.isfile(f):
+                    raise Refused(f"the cell secret {secret} for {image}/{name} has not been generated on this node")
+                with open(f) as fh:
+                    data[name] = fh.read()
+            elif cls == "diolog-secret":
+                digest = doc["secretDigests"].get(f"{image}/{name}")
+                if digest:
+                    data[name] = diolog_secret(doc["cell"], region, image, name, digest)
+                elif spec.get("required"):
+                    raise Refused(f"{image} needs the Diolog secret {name}, and the document names no digest for it")
+            else:
+                raise Refused(f"the environment schema gives {image}/{name} an unknown class {cls}")
+        manifests[f"diolog-env-{image}.yaml"] = {
+            "apiVersion": "v1", "kind": "Secret", "type": "Opaque",
+            "metadata": {"name": entry["secret"], "namespace": namespace},
+            "data": {k: base64.b64encode(str(v).encode()).decode() for k, v in sorted(data.items())},
+        }
+    return manifests
+
+
+def safe_dir(d):
+    """A directory this process owns and that is not a link, since the data volume could have been changed offline."""
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    st = os.lstat(d)
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+        raise Refused(f"{d} is a link or not this process's own directory")
+
+
+def write_atomic(path, data, mode=0o600):
+    """Writes through a fresh, exclusively created temporary file in the same directory, then renames it into place:
+    never through a name someone could have planted a link at."""
+    d = os.path.dirname(path)
+    safe_dir(d)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-")
+    try:
+        os.fchmod(fd, mode)
+        with os.fdopen(fd, "w") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def read_nofollow(path):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd) as f:
+        return f.read()
+
+
+def verified(raw, signature):
+    """The settings document, checked as apply checks it: Diolog's signature, the schema and the binding, the company's
+    countersignature over its trust-bearing part, and the company's acceptor naming that trust set as current."""
+    config = agent_config()
+    with open(os.path.join(SHARE, config["diologSettingsKey"])) as f:
+        diolog_key = f.read()
+    if not verify(diolog_key, raw, signature, "sha256"):
+        raise Refused("the settings document is not signed by Diolog's settings key")
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        raise Refused("the settings document is not JSON")
+    bound = load_json(os.path.join(RUN, "binding.json"), "the node's binding")["binding"]
+    schema = settings_schema()
+    env_schema = load_json(os.path.join(SHARE, "env-schema.json"), "the environment schema")
+    trust = validate(doc, schema, bound, env_schema)
+    if is_v2(bound):
+        # No settings key and no acceptor: the admins approved this trust message's digest in the company's chain, which
+        # the holder verified and keeps a floor on.
+        if doc["trustSignature"] != "":
+            raise Refused("a v2 cell's settings carry no trust signature: the company's chain approves them")
+        check_cell_scope(trust, bound["cell"], diolog_account())
+        head = holder_trust()
+        if hashlib.sha256(trust_message(trust)).hexdigest() != head["trustDigest"]:
+            raise Refused("the company's chain does not approve this document's trust-bearing settings")
+        return doc, schema, env_schema, config
+    if not verify(b64(bound["settingsPublicKey"], "the binding's settings key"), trust_message(trust), b64(doc["trustSignature"], "the trust signature"), "sha384"):
+        raise Refused("the company has not countersigned this document's trust-bearing settings")
+    current = current_trust(bound)
+    if current["trustSequence"] != doc["trustSequence"] or current["trustSignature"] != doc["trustSignature"]:
+        raise Refused(f"the company's acceptor vouches for trust set {current['trustSequence']}, not the document's {doc['trustSequence']}")
+    return doc, schema, env_schema, config
+
+
+def apply(raw, signature):
+    doc, schema, env_schema, config = verified(raw, signature)
+    digest = hashlib.sha256(raw).hexdigest()
+    if os.path.lexists(STATE):
+        safe_dir(os.path.dirname(STATE))
+        try:
+            state = json.loads(read_nofollow(STATE))
+        except (OSError, ValueError) as e:
+            raise Refused(f"the agent's state cannot be read: {e}")
+    else:
+        state = {}
+    if state:
+        if doc["trustSequence"] < state.get("trustSequence", 0):
+            raise Refused(f"the document's trust set {doc['trustSequence']} is older than the {state['trustSequence']} applied")
+        if doc["sequence"] < state["sequence"]:
+            raise Refused(f"the settings document is sequence {doc['sequence']}, older than the {state['sequence']} applied")
+        if doc["sequence"] == state["sequence"]:
+            if digest != state["digest"]:
+                raise Refused(f"the settings document changed at sequence {doc['sequence']} without a new sequence")
+            return doc, digest, False
+    images = load_json(os.path.join(SHARE, "images.json"), "the image's list of images")
+    bound = load_json(os.path.join(RUN, "binding.json"), "the node's binding")["binding"]
+    manifests = render(doc, schema, images, config["region"], bound)
+    manifests.update(render_addons(doc, images))
+    manifests.update(render_env(doc, env_schema, config["region"]))
+    manifests.update(render_certificates(doc, schema))
+    status = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "diolog-node-settings", "namespace": "kube-system"},
+              "data": {"sequence": str(doc["sequence"]), "digest": digest, "issuedAt": doc["issuedAt"]}}
+    manifests["diolog-node-settings.yaml"] = status
+    for name, m in manifests.items():
+        write_atomic(os.path.join(MANIFESTS, name), json.dumps(m, sort_keys=True) + "\n")
+    write_atomic(STATE, json.dumps({"sequence": doc["sequence"], "digest": digest, "trustSequence": doc["trustSequence"]}))
+    write_atomic(os.path.join(RUN, "settings-applied.json"), json.dumps({"cell": doc["cell"], "sequence": doc["sequence"], "digest": digest}), 0o644)
+    return doc, digest, True
+
+
+def write_trust_statement(raw):
+    """A held-custody cell's trust statement, as the company signed it, for the key broker
+    (docs/decisions/2026-11-30-cells-trust-freshness.html). The broker verifies it against the binding's settings key
+    and its own floor, so the agent checks only that it is the shape the broker reads, and passes the bytes unchanged."""
+    try:
+        outer = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise Refused("the trust statement is not JSON")
+    v1 = isinstance(outer, dict) and set(outer) == {"statement", "signature"} and all(isinstance(outer[k], str) for k in outer)
+    v2 = isinstance(outer, dict) and set(outer) == {"v", "chain"} and outer["v"] == "2" and isinstance(outer["chain"], list) and outer["chain"]
+    if not (v1 or v2):
+        raise Refused("the trust statement is neither a statement and its signature nor a v2 chain")
+    if len(raw) > (1 << 20 if v2 else 65536):
+        raise Refused("the trust statement is over its size limit")
+    broker = os.path.join(RUN, "broker")
+    os.makedirs(broker, mode=0o755, exist_ok=True)
+    safe_dir(broker)
+    write_atomic(os.path.join(broker, "trust-statement.json"), raw.decode("utf-8"), 0o644)
+
+
+def fetch_trust_statement():
+    """The cell's trust statement from the settings bucket, when the company holds its own key; none is no error."""
+    config = agent_config()
+    bound = load_json(os.path.join(RUN, "binding.json"), "the node's binding")["binding"]
+    src = f"{settings_source(bound)}/trust-statement.json"
+    with tempfile.TemporaryDirectory() as d:
+        r = subprocess.run(["aws", "s3", "cp", "--only-show-errors", "--region", config["region"], src, os.path.join(d, "t")], capture_output=True)
+        if r.returncode != 0:
+            err = r.stderr.decode(errors="replace")
+            if "404" in err or "Not Found" in err or "NoSuchKey" in err:
+                return False
+            raise Refused(f"{src} could not be fetched: {err.strip()}")
+        with open(os.path.join(d, "t"), "rb") as f:
+            write_trust_statement(f.read())
+    return True
+
+
+def discover_peers(cell, region, own_instance):
+    """The company's other holders running now: instances tagged DiologHolder=<cell>, by private address. Each release
+    replaces both the node and the keeper, so no address can be written down; a wrong or hostile peer can only fail the
+    hand-off, which is sealed to this node's attested key and checked against the company's key check."""
+    r = subprocess.run(["aws", "ec2", "describe-instances", "--region", region, "--output", "json",
+                        "--filters", f"Name=tag:DiologHolder,Values={cell}", "Name=instance-state-name,Values=running",
+                        "--query", "Reservations[].Instances[].[InstanceId,PrivateIpAddress]"], capture_output=True)
+    if r.returncode != 0:
+        raise refuse("holder", "aws-call-failed", f"the company's other holders could not be listed: {r.stderr.decode(errors='replace').strip()}", r.returncode)
+    try:
+        found = json.loads(r.stdout or b"[]")
+    except ValueError:
+        raise refuse("holder", "malformed", "the list of holders is not JSON")
+    peers = []
+    for iid, ip in found:
+        if iid == own_instance or not isinstance(ip, str):
+            continue
+        if not re.fullmatch(r"10(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}", ip, re.ASCII):
+            raise refuse("holder", "malformed", f"holder {iid} has the address {ip!r}, not one in the cell's network")
+        peers.append(f"https://{ip}:8444")
+    return sorted(peers)
+
+
+def refuse_hibernation(iid, region):
+    """Plan 1.7: a holder keeps the company's key only in memory, and an instance launched with hibernation writes its
+    memory to its root volume when stopped (AWS EC2 user guide, hibernation prerequisites). The kernel runs with
+    nohibernate and no swap; this refuses too when EC2 reports hibernation configured, or does not say it is not."""
+    r = subprocess.run(["aws", "ec2", "describe-instances", "--region", region, "--output", "json", "--instance-ids", iid,
+                        "--query", "Reservations[0].Instances[0].HibernationOptions.Configured"], capture_output=True)
+    if r.returncode != 0:
+        raise refuse("holder", "aws-call-failed", f"whether this instance may hibernate could not be read: {r.stderr.decode(errors='replace').strip()}", r.returncode)
+    try:
+        configured = json.loads(r.stdout)
+    except ValueError:
+        raise refuse("holder", "malformed", "EC2's answer on hibernation is not JSON")
+    if configured is True:
+        raise refuse("holder", "hibernation-configured", "this instance was launched with hibernation configured, which would write the key to disk")
+    if configured is not False:
+        raise refuse("holder", "hibernation-configured", "EC2 did not say that hibernation is off for this instance")
+
+
+def holder_inputs(raw, signature, role):
+    """What the host holder needs, on either role, and nothing else (decisions 2026-11-30-cells-keeper and
+    -held-data-volume), before the data volume opens: the cell's custody, read from the verified settings document and
+    written to /run/diolog/custody for diolog-node-data and diolog-node-secrets; and under held custody the cell, its
+    other holders and the regions its model-logging guard checks as the holder unit's environment, the node's binding,
+    and the company's trust statement, without which no holder takes the key. It renders no chart and touches no data
+    volume. A keeper exists only under held custody, so a keeper on a KMS-custody cell is refused."""
+    try:
+        doc, _, _, config = verified(raw, signature)
+    except Refused as e:
+        raise refuse("settings", "settings-refused", str(e)) from e
+    broker = doc["values"].get("data", {}).get("keyBroker", {})
+    custody = broker.get("custody", "kms")
+    if role == "keeper" and custody != "held":
+        raise refuse("custody", "custody-mismatch", "a keeper runs only for a cell whose company holds its own key (keyBroker.custody held)")
+    marker = os.path.join(RUN, "held")
+    if custody != "held":
+        write_atomic(os.path.join(RUN, "custody"), "kms\n", 0o644)
+        if os.path.lexists(marker):
+            os.unlink(marker)
+        return doc, custody
+    regions = broker.get("modelRegions") or [broker["region"]]
+    env = {"CELL_ID": doc["cell"], "AWS_REGION": broker["region"], "MODEL_REGIONS": ",".join(regions), "HOLDER_ROLE": role,
+           "HOLDER_PEERS_FILE": "/run/diolog-broker/holder-peers"}
+    log = key_use_log(doc["cell"], config["region"])
+    env["KEY_USE_BUCKET"], env["KEY_USE_REGION"] = log["bucket"], log["region"]
+    if role == "node":
+        env["HOLDER_SOCKET"] = "/run/diolog/holder/holder.sock"
+    iid = None
+    instance = os.path.join(RUN, "node-role", "instance-id")
+    if os.path.exists(instance):
+        iid = read_nofollow(instance).strip()
+        if not re.fullmatch(r"i-[0-9a-f]{8,17}", iid, re.ASCII):
+            raise refuse("holder", "malformed", f"{instance} does not hold an instance id")
+        env["HOLDER_INSTANCE"] = iid
+        refuse_hibernation(iid, broker["region"])
+    # The settings may name peers; otherwise the holder finds them, and re-reads this file each round it has no key.
+    peers = broker.get("holderPeers") or discover_peers(doc["cell"], broker["region"], iid)
+    os.makedirs(os.path.join(RUN, "broker"), mode=0o755, exist_ok=True)
+    safe_dir(os.path.join(RUN, "broker"))
+    write_atomic(os.path.join(RUN, "broker", "binding.json"), read_nofollow(os.path.join(RUN, "binding.json")), 0o644)
+    write_atomic(os.path.join(RUN, "holder.env"), "".join(f"{k}={v}\n" for k, v in sorted(env.items())), 0o644)
+    write_atomic(os.path.join(RUN, "broker", "holder-peers"), "".join(f"{p}\n" for p in peers), 0o644)
+    try:
+        statement = fetch_trust_statement()
+    except Refused as e:
+        raise refuse("trust", "aws-call-failed", str(e)) from e
+    if not statement:
+        raise refuse("trust", "no-trust-statement", "the settings bucket holds no trust statement for this cell, and a holder takes the key only under one")
+    if role == "node":
+        os.makedirs(os.path.join(RUN, "holder"), mode=0o700, exist_ok=True)
+        safe_dir(os.path.join(RUN, "holder"))
+        os.chmod(os.path.join(RUN, "holder"), 0o700)
+    write_atomic(os.path.join(RUN, "custody"), "held\n", 0o644)
+    write_atomic(marker, "", 0o644)
+    return doc, custody
+
+
+def holder_inputs_v2(bound, role):
+    """A v2 cell's holder inputs (decision 2026-11-30-cells-v2-settings): its custody is held by its binding, and the
+    guard's regions come from the company's chain, which the holder verifies, so nothing here needs Diolog's settings.
+    Peers are found by tag, in the region the image's own configuration names."""
+    try:
+        config = agent_config()
+    except Refused as e:
+        raise refuse("inputs", "io-failed", str(e)) from e
+    env = {"CELL_ID": bound["cell"], "AWS_REGION": config["region"], "HOLDER_ROLE": role, "HOLDER_PEERS_FILE": "/run/diolog-broker/holder-peers"}
+    log = key_use_log(bound["cell"], config["region"])
+    env["KEY_USE_BUCKET"], env["KEY_USE_REGION"] = log["bucket"], log["region"]
+    if role == "node":
+        env["HOLDER_SOCKET"] = "/run/diolog/holder/holder.sock"
+    iid = None
+    instance = os.path.join(RUN, "node-role", "instance-id")
+    if os.path.exists(instance):
+        iid = read_nofollow(instance).strip()
+        if not re.fullmatch(r"i-[0-9a-f]{8,17}", iid, re.ASCII):
+            raise refuse("holder", "malformed", f"{instance} does not hold an instance id")
+        env["HOLDER_INSTANCE"] = iid
+        refuse_hibernation(iid, config["region"])
+    peers = discover_peers(bound["cell"], config["region"], iid)
+    os.makedirs(os.path.join(RUN, "broker"), mode=0o755, exist_ok=True)
+    safe_dir(os.path.join(RUN, "broker"))
+    write_atomic(os.path.join(RUN, "broker", "binding.json"), read_nofollow(os.path.join(RUN, "binding.json")), 0o644)
+    write_atomic(os.path.join(RUN, "holder.env"), "".join(f"{k}={v}\n" for k, v in sorted(env.items())), 0o644)
+    write_atomic(os.path.join(RUN, "broker", "holder-peers"), "".join(f"{p}\n" for p in peers), 0o644)
+    # No chain yet is a company that has not enrolled: the node's holder opens enrolment and the keeper waits; neither
+    # takes a key except under a founder-signed chain (decision 2026-11-30-cells-enrolment).
+    try:
+        statement = fetch_trust_statement()
+    except Refused as e:
+        raise refuse("trust", "aws-call-failed", str(e)) from e
+    if not statement:
+        print("no trust chain for this cell yet: the holder waits for the company to enrol", file=sys.stderr)
+    if role == "node":
+        os.makedirs(os.path.join(RUN, "holder"), mode=0o700, exist_ok=True)
+        safe_dir(os.path.join(RUN, "holder"))
+        os.chmod(os.path.join(RUN, "holder"), 0o700)
+    write_atomic(os.path.join(RUN, "custody"), "held\n", 0o644)
+    write_atomic(os.path.join(RUN, "held"), "", 0o644)
+
+
+def key_use_log(cell, region):
+    """Where the holder writes its signed key-use log (plan 1.5): the cell's backup bucket and its region, as the cluster
+    stack publishes them at /diolog-cell-<cell>/keyuse/bucket. Required: a holder does not start without its log, so
+    removing or redirecting the parameter stops the key rather than its record. The bucket must be this cell's own
+    backup bucket in the node's region; the node role can write to no other."""
+    r = subprocess.run(["aws", "ssm", "get-parameter", "--region", region, "--name", f"/diolog-cell-{cell}/keyuse/bucket",
+                        "--query", "Parameter.Value", "--output", "text"], capture_output=True)
+    if r.returncode != 0:
+        raise refuse("holder", "aws-call-failed", f"the key-use log's bucket could not be read: {r.stderr.decode(errors='replace').strip()}", r.returncode)
+    try:
+        v = json.loads(r.stdout)
+    except ValueError:
+        raise refuse("holder", "malformed", "the key-use log's bucket is not JSON")
+    if not (isinstance(v, dict) and re.fullmatch(rf"diolog-cell-{re.escape(cell)}-backups-[0-9]{{1,40}}", str(v.get("bucket")), re.ASCII)
+            and v.get("region") == region):
+        raise refuse("holder", "no-key-use-log", "the key-use log's bucket is not this cell's backup bucket in its region")
+    return v
+
+
+def own_role():
+    for role in ("keeper", "node"):
+        if os.path.exists(os.path.join(RUN, "node-role", role)):
+            return role
+    raise refuse("role", "no-role", "this boot has no role (diolog-node-role did not run)")
+
+
+def fetch():
+    """The cell's document and its signature from the settings bucket, with the node's own role."""
+    config = agent_config()
+    bound = load_json(os.path.join(RUN, "binding.json"), "the node's binding")["binding"]
+    base = f"{settings_source(bound)}/settings.json"
+    with tempfile.TemporaryDirectory() as d:
+        for src, dst in ((base, "doc"), (base + ".sig", "sig")):
+            r = subprocess.run(["aws", "s3", "cp", "--only-show-errors", "--region", config["region"], src, os.path.join(d, dst)], capture_output=True)
+            if r.returncode != 0:
+                raise Refused(f"{src} could not be fetched: {r.stderr.decode(errors='replace').strip()}")
+        with open(os.path.join(d, "doc"), "rb") as f:
+            raw = f.read()
+        with open(os.path.join(d, "sig")) as f:
+            sig = b64(f.read().strip(), "the settings signature")
+    return raw, sig
+
+
+def main(argv):
+    try:
+        if len(argv) == 2 and argv[1] == "apply":
+            raw, sig = fetch()
+        elif (len(argv) == 2 and argv[1] == "holder-inputs") or (len(argv) == 4 and argv[1] == "holder-inputs-file"):
+            role = own_role()
+            try:
+                bound = load_json(os.path.join(RUN, "binding.json"), "the node's binding")["binding"]
+            except Refused as e:
+                raise refuse("inputs", "io-failed", str(e)) from e
+            if is_v2(bound):
+                try:
+                    holder_inputs_v2(bound, role)
+                except Refused as e:
+                    raise unrecorded(e)
+                print(f"diolog-node-agent: {role} holder inputs for cell {bound['cell']} written (held custody, v2 binding)")
+                return 0
+            if len(argv) == 2:
+                try:
+                    raw, sig = fetch()
+                except Refused as e:
+                    raise refuse("settings", "aws-call-failed", str(e)) from e
+            else:
+                with open(argv[2], "rb") as f:
+                    raw = f.read()
+                try:
+                    with open(argv[3]) as f:
+                        sig = b64(f.read().strip(), "the settings signature")
+                except Refused as e:
+                    raise refuse("settings", "malformed", str(e)) from e
+            try:
+                doc, custody = holder_inputs(raw, sig, role)
+            except Refused as e:
+                raise unrecorded(e)
+            print(f"diolog-node-agent: {role} holder inputs for cell {doc['cell']} sequence {doc['sequence']} written ({custody} custody)")
+            return 0
+        elif len(argv) == 3 and argv[1] == "trust-statement-file":
+            with open(argv[2], "rb") as f:
+                write_trust_statement(f.read())
+            print("diolog-node-agent: trust statement written for the key broker")
+            return 0
+        elif len(argv) == 4 and argv[1] == "apply-file":
+            with open(argv[2], "rb") as f:
+                raw = f.read()
+            with open(argv[3]) as f:
+                sig = b64(f.read().strip(), "the settings signature")
+        elif len(argv) in (3, 5) and argv[1] in ("check", "trust-message"):
+            binding_path = argv[4] if len(argv) == 5 and argv[3] == "--binding" else os.path.join(RUN, "binding.json")
+            doc = load_json(argv[2], "the settings document")
+            bound = load_json(binding_path, "the binding")["binding"]
+            trust = validate(doc, settings_schema(), bound,
+                             load_json(os.path.join(SHARE, "env-schema.json"), "the environment schema"))
+            print(base64.b64encode(trust_message(trust)).decode() if argv[1] == "trust-message" else json.dumps(trust, sort_keys=True))
+            return 0
+        else:
+            print(__doc__.split("\n\n")[-1], file=sys.stderr)
+            return 2
+        doc, digest, changed = apply(raw, sig)
+    except Refused as e:
+        print(f"diolog-node-agent: refusing the settings: {e}", file=sys.stderr)
+        return 1
+    print(f"diolog-node-agent: cell {doc['cell']} sequence {doc['sequence']} {'applied' if changed else 'already applied'} ({digest[:12]})")
+    if len(argv) == 2:
+        try:
+            if fetch_trust_statement():
+                print("diolog-node-agent: trust statement written for the key broker")
+        except Refused as e:
+            print(f"diolog-node-agent: refusing the trust statement: {e}", file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

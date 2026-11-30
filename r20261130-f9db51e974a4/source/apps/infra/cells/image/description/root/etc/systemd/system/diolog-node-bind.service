@@ -1,0 +1,17 @@
+[Unit]
+Requires=diolog-node-role.service
+After=diolog-node-role.service
+Description=Diolog cell: bind this node to its company (PCR15) before k3s or any KMS call
+Documentation=file:///usr/local/sbin/diolog-node-bind
+After=network-online.target
+Wants=network-online.target
+Before=diolog-k3s.service
+ConditionVirtualization=!container
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/diolog-node-bind
+
+[Install]
+WantedBy=multi-user.target

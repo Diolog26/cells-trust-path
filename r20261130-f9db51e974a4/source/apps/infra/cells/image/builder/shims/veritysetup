@@ -1,0 +1,15 @@
+#!/bin/bash
+# On the builder's PATH ahead of cryptsetup's veritysetup (build-image.sh): KIWI calls `veritysetup format` with no salt
+# and no UUID, so each build hashed the read-only root under a random salt and the two builders' root hashes, which the
+# measured initrd's veritytab carries, differed from the same data (release r20261129-5882c8430eee). Here a format call
+# gets a salt and a UUID from SOURCE_DATE_EPOCH, so the same root gives the same hash tree and root hash. The salt is not
+# a secret: it only keeps one image's tree from being precomputed for another's, and every release has its own epoch.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+real=$(PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$here" | paste -sd: -) command -v veritysetup)
+if [ "${1:-}" != "format" ]; then exec "$real" "$@"; fi
+[[ "${SOURCE_DATE_EPOCH:-}" =~ ^[0-9]{10}$ ]] || { echo "veritysetup shim: SOURCE_DATE_EPOCH is not set" >&2; exit 1; }
+for a in "$@"; do case "$a" in --salt=*|--salt|-s|--uuid=*|--uuid) exec "$real" "$@";; esac; done
+salt=$(python3 -I -c 'import hashlib, sys; print(hashlib.sha256(("diolog-cell-image:" + sys.argv[1] + ":verity-salt").encode()).hexdigest())' "$SOURCE_DATE_EPOCH")
+uuid=$(python3 -I -c 'import sys, uuid; print(uuid.uuid5(uuid.NAMESPACE_URL, "diolog-cell-image:" + sys.argv[1] + ":verity"))' "$SOURCE_DATE_EPOCH")
+exec "$real" "$@" "--salt=$salt" "--uuid=$uuid"

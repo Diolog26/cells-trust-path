@@ -1,0 +1,22 @@
+#!/bin/bash
+# On the builder's PATH ahead of erofs-utils (build-image.sh): KIWI passes mkfs.erofs no UUID for the read-only root, so
+# each build made a random one, which reaches the measured initrd through veritytab and the root's dm-verity hash, and
+# the two builders' PCR4 differed (release r20261129-d58d75757b46). The UUID here comes from SOURCE_DATE_EPOCH, as
+# KIWI's own seeded UUIDs do, every inode takes that time, and the files below are left out, so two builders of one
+# release make the same bytes.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+real=$(PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$here" | paste -sd: -) command -v mkfs.erofs)
+[[ "${SOURCE_DATE_EPOCH:-}" =~ ^[0-9]{10}$ ]] || { echo "mkfs.erofs shim: SOURCE_DATE_EPOCH is not set" >&2; exit 1; }
+uuid=$(python3 -I -c 'import sys, uuid; print(uuid.uuid5(uuid.NAMESPACE_URL, "diolog-cell-image:" + sys.argv[1] + ":erofs-root"))' "$SOURCE_DATE_EPOCH")
+extra=(-U "$uuid" -T "$SOURCE_DATE_EPOCH")
+# Files the build writes about itself, which differ on every build and which a sealed node never reads (measured on the
+# same release, 30 November 2026: every other one of 43,824 entries was identical). The package manager's database,
+# history and logs: the node installs nothing, and the release's package list is KIWI's .packages output. ldconfig's
+# aux-cache: rebuilt when needed. A /dev/kmsg file dracut left in the tree. And systemd's random seed, which would
+# otherwise be the same seed on every node booting this release.
+for path in '^dev/kmsg$' '^var/cache/ldconfig/aux-cache$' '^var/lib/dnf/' '^var/lib/rpm/' '^var/log/dnf\.' '^var/log/hawkey\.log$' '^var/lib/systemd/random-seed$'; do
+  extra+=("--exclude-regex=$path")
+done
+"$real" --help 2>&1 | grep -q -- '--all-time' && extra+=(--all-time)
+exec "$real" "${extra[@]}" "$@"
