@@ -1,0 +1,11 @@
+[Unit]
+ConditionPathExists=/run/diolog/node-role/node
+Description=Diolog cell: look for new signed settings every five minutes
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=5min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

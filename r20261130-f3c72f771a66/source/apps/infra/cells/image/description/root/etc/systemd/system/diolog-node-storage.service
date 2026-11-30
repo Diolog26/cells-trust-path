@@ -1,0 +1,19 @@
+[Unit]
+Requires=diolog-node-role.service
+After=diolog-node-role.service
+ConditionPathExists=/run/diolog/node-role/node
+Description=Diolog cell: the per-boot scratch volume, and the data volume's device name
+DefaultDependencies=no
+After=local-fs-pre.target systemd-udev-settle.service
+Before=diolog-k3s.service
+ConditionVirtualization=!container
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The data volume may take up to 15 minutes to arrive on a replaced node (the script's wait).
+TimeoutStartSec=20min
+ExecStart=/usr/local/sbin/diolog-node-storage
+
+[Install]
+WantedBy=multi-user.target

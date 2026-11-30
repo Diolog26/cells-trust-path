@@ -1,0 +1,18 @@
+{
+ "al2023Snapshot": "25dfdf7ed8203658f0a60be5f22e116ae9b3570b124825dc270722653a32f997",
+ "commit": "f3c72f771a662871b357822ac53d3bca85168d0d",
+ "diologSettingsKey": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEbppPZHefFbgbFdZssGsbE3GmsgrE\n2b4UyxB8T7qKwvmhAEzNWG+r8foC0fYBfgvQtBHqOKuPragPDIUBfnh6mg==\n-----END PUBLIC KEY-----\n",
+ "images": {
+  "agent": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/agent@sha256:e3eaa230b6fb1c6c501d7409515d962b6dc0935236972af764f90e3437fc3552",
+  "api": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/api@sha256:50fca8e824d88a3809a04057cf6dcb22600c5c3449da12d9dd463b32af55611a",
+  "iris-web": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/iris-web@sha256:422f1b2ac425f9fdbe5af1b42a1944ad8432a82fdbbd384be90186490b5cca18",
+  "key-broker": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/key-broker@sha256:41df2cf8a9d9885b98955744319416898345a3bfeaffcc595c33e8264443407a",
+  "mongo-keys": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/mongo-keys@sha256:c6d43a8b653b2a3ccc1ee0a2ee6de200cbe949a9839aa89fa3e504e7c496e5ef",
+  "pageindex": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/pageindex@sha256:39847171bb48e437bfb6f9d5e3a6b7587330357a08bf94c7abf02704a0d1d9e6",
+  "portal": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/portal@sha256:605a2de3d9ace58cd098a4accca1e36506cd138bf36d6ee447d4aaf3628e23a2",
+  "worker": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com/diolog-cell/worker@sha256:d33d7342fcbd12ce81e4e0e8560645a202dce5e97a22ea3f25319873dd18b810"
+ },
+ "registry": "614788684359.dkr.ecr.ap-southeast-2.amazonaws.com",
+ "release": "r20261130-f3c72f771a66",
+ "sourceDateEpoch": "1796027800"
+}

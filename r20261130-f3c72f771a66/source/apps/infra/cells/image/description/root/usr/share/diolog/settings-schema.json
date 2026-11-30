@@ -1,0 +1,652 @@
+{
+ "about": "Every value a sealed cell's settings document may set (diolog-node-agent). trust: countersigned by the company. node: set by the node, never by the document. equals: must match the node's binding.",
+ "charts": {
+  "addons": {
+   "fields": {
+    "issuer.acmeEmail": {
+     "type": "string",
+     "pattern": "([^@\\s\"]+@[^@\\s\"]+\\.[a-z]{2,63})?"
+    },
+    "issuer.dns.region": {
+     "type": "string",
+     "pattern": "([a-z]{2}(-[a-z]+)+-[0-9])?"
+    },
+    "issuer.dns.zoneId": {
+     "type": "string",
+     "pattern": "(Z[A-Z0-9]{8,32})?",
+     "trust": true
+    },
+    "issuer.dns.roleArn": {
+     "type": "string",
+     "pattern": "(arn:aws:iam::[0-9]{12}:role/diolog-cell-[a-z0-9-]+-wi-dns)?",
+     "trust": true
+    },
+    "issuer.dns.cells.zoneId": {
+     "type": "string",
+     "pattern": "(Z[A-Z0-9]{8,32})?",
+     "trust": true
+    },
+    "issuer.dns.cells.dnsNames": {
+     "type": "strings",
+     "maxItems": 1,
+     "pattern": "editor-preview\\.[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?\\.([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+     "trust": true
+    },
+    "podIdentityWebhook.region": {
+     "type": "string",
+     "pattern": "([a-z]{2}(-[a-z]+)+-[0-9])?"
+    },
+    "podIdentityWebhook.tokenSeconds": {
+     "type": "int",
+     "min": 900,
+     "max": 43200
+    },
+    "podIdentityWebhook.image": {
+     "type": "string",
+     "pattern": "",
+     "node": "image:pod-identity-webhook"
+    },
+    "images.pullPolicy": {
+     "type": "string",
+     "pattern": "",
+     "node": "const:Never"
+    }
+   }
+  },
+  "app": {
+   "fields": {
+    "agent.enabled": {
+     "type": "bool"
+    },
+    "agent.storage": {
+     "pattern": "[1-9][0-9]{0,4}Gi",
+     "type": "string"
+    },
+    "agent.storageClassName": {
+     "type": "const",
+     "value": ""
+    },
+    "api.jobPlane": {
+     "type": "enum",
+     "values": [
+      "cell",
+      "all"
+     ]
+    },
+    "api.markitMinIntervalMs": {
+     "pattern": "[0-9]{1,6}",
+     "type": "string"
+    },
+    "api.migrate.args": {
+     "maxItems": 2,
+     "pattern": "up|up-from|[0-9]{3}",
+     "type": "strings"
+    },
+    "api.migrate.contractsClearedThrough": {
+     "pattern": "[0-9]{1,4}",
+     "type": "string"
+    },
+    "api.migrationScope": {
+     "type": "enum",
+     "values": [
+      "cell",
+      "all"
+     ]
+    },
+    "api.mode": {
+     "required": true,
+     "trust": true,
+     "type": "enum",
+     "values": [
+      "in-cell"
+     ]
+    },
+    "api.url": {
+     "trust": true,
+     "type": "const",
+     "value": ""
+    },
+    "api.web.replicas": {
+     "max": 10,
+     "min": 1,
+     "type": "int"
+    },
+    "cell.companyIds": {
+     "maxItems": 8,
+     "pattern": "[0-9a-f]{24}",
+     "required": true,
+     "trust": true,
+     "type": "strings"
+    },
+    "cell.environment": {
+     "type": "enum",
+     "values": [
+      "production",
+      "staging"
+     ]
+    },
+    "cell.id": {
+     "equals": "cell",
+     "pattern": "[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?",
+     "required": true,
+     "trust": true,
+     "type": "string"
+    },
+    "companySignIn.clientId": {
+     "type": "string",
+     "pattern": "[A-Za-z0-9._-]{8,128}",
+     "required": true,
+     "equals": "idpClientId"
+    },
+    "companySignIn.hostedDomain": {
+     "type": "string",
+     "pattern": "(([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63})?",
+     "required": true,
+     "equals": "idpHostedDomain"
+    },
+    "companySignIn.issuer": {
+     "type": "string",
+     "pattern": "https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?",
+     "required": true,
+     "equals": "idpIssuer"
+    },
+    "companySignIn.redirectUri": {
+     "type": "string",
+     "pattern": "https://[a-z0-9.-]+/api/auth/company/callback",
+     "required": true,
+     "trust": true
+    },
+    "edge.originHeader": {
+     "type": "const",
+     "value": "X-Diolog-Origin"
+    },
+    "edge.originSecret": {
+     "ifPresent": "edge.originHeader",
+     "node": "diolog-ssm:edge/origin-secret",
+     "pattern": "",
+     "type": "string"
+    },
+    "edge.trustedProxyCidrs": {
+     "ifPresent": "edge.originHeader",
+     "pattern": "[0-9]{1,3}(\\.[0-9]{1,3}){3}/([12]?[0-9]|3[0-2])",
+     "type": "strings",
+     "maxItems": 100
+    },
+    "files.bucket": {
+     "pattern": "[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
+     "trust": true,
+     "type": "string"
+    },
+    "frontDoor.issuer": {
+     "pattern": "https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?",
+     "trust": true,
+     "type": "string"
+    },
+    "frontDoor.jwksUrl": {
+     "pattern": "https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?",
+     "trust": true,
+     "type": "string"
+    },
+    "globalData.tlsSecret": {
+     "type": "const",
+     "value": "cell-global-tls"
+    },
+    "globalData.url": {
+     "pattern": "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?",
+     "trust": true,
+     "type": "string"
+    },
+    "globalData.webTlsSecret": {
+     "type": "const",
+     "value": "cell-global-web-tls"
+    },
+    "guardianIngress.clientCaSecret": {
+     "type": "const",
+     "value": "cell-guardian-ca"
+    },
+    "guardianIngress.host": {
+     "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+     "type": "string"
+    },
+    "guardianIngress.tlsSecret": {
+     "type": "const",
+     "value": "cell-guardian-tls"
+    },
+    "hosts.agent": {
+     "maxItems": 8,
+     "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+     "type": "strings"
+    },
+    "hosts.api": {
+     "maxItems": 8,
+     "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+     "type": "strings"
+    },
+    "hosts.preview": {
+     "maxItems": 1,
+     "pattern": "editor-preview\\.[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?\\.([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+     "type": "strings",
+     "trust": true
+    },
+    "hosts.web": {
+     "maxItems": 8,
+     "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+     "type": "strings"
+    },
+    "images.agent": {
+     "node": "image:agent",
+     "pattern": "",
+     "type": "string"
+    },
+    "images.api": {
+     "node": "image:api",
+     "pattern": "",
+     "type": "string"
+    },
+    "images.irisWeb": {
+     "node": "image:iris-web",
+     "pattern": "",
+     "type": "string"
+    },
+    "images.pageindex": {
+     "type": "string",
+     "pattern": "",
+     "node": "image:pageindex"
+    },
+    "images.portal": {
+     "type": "string",
+     "pattern": "",
+     "node": "image:portal"
+    },
+    "logs.browserReports": {
+     "type": "string",
+     "pattern": "",
+     "node": "custody:browser-reports"
+    },
+    "images.pullPolicy": {
+     "node": "const:Never",
+     "pattern": "",
+     "type": "string"
+    },
+    "images.worker": {
+     "node": "image:worker",
+     "pattern": "",
+     "type": "string"
+    },
+    "ingress.className": {
+     "type": "enum",
+     "values": [
+      "traefik"
+     ]
+    },
+    "ingress.tlsIssuer": {
+     "type": "enum",
+     "values": [
+      "letsencrypt",
+      ""
+     ]
+    },
+    "irisWeb.replicas": {
+     "max": 10,
+     "min": 1,
+     "type": "int"
+    },
+    "keyBroker.enabled": {
+     "required": true,
+     "trust": true,
+     "type": "const",
+     "value": true
+    },
+    "mail.bucket": {
+     "pattern": "[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
+     "trust": true,
+     "type": "string"
+    },
+    "mail.configurationSet": {
+     "pattern": "[A-Za-z0-9_-]{1,64}",
+     "trust": true,
+     "type": "string"
+    },
+    "mail.eventsQueueUrl": {
+     "pattern": "https://sqs\\.[a-z0-9-]+\\.amazonaws\\.com/__DIOLOG_ACCOUNT__/[A-Za-z0-9_-]{1,80}",
+     "trust": true,
+     "type": "string"
+    },
+    "mail.inboundDomain": {
+     "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+     "trust": true,
+     "type": "string"
+    },
+    "mail.inboundQueueUrl": {
+     "pattern": "https://sqs\\.[a-z0-9-]+\\.amazonaws\\.com/__DIOLOG_ACCOUNT__/[A-Za-z0-9_-]{1,80}",
+     "trust": true,
+     "type": "string"
+    },
+    "mail.sendingDomains.*": {
+     "key": "[0-9a-f]{24}",
+     "maxItems": 8,
+     "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+     "trust": true,
+     "type": "strings"
+    },
+    "mongo.auditLog": {
+     "type": "const",
+     "value": true
+    },
+    "mongo.database": {
+     "type": "const",
+     "value": "diolog"
+    },
+    "mongo.mode": {
+     "required": true,
+     "trust": true,
+     "type": "enum",
+     "values": [
+      "percona",
+      "statefulset"
+     ]
+    },
+    "ownDomain.api": {
+     "type": "strings",
+     "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+     "maxItems": 8,
+     "trust": true
+    },
+    "ownDomain.filter.burst": {
+     "type": "int",
+     "min": 1,
+     "max": 20000
+    },
+    "ownDomain.filter.inFlight": {
+     "type": "int",
+     "min": 1,
+     "max": 10000
+    },
+    "ownDomain.filter.maxRequestBodyBytes": {
+     "type": "int",
+     "min": 1048576,
+     "max": 1073741824
+    },
+    "ownDomain.filter.requestsPerSecond": {
+     "type": "int",
+     "min": 1,
+     "max": 10000
+    },
+    "ownDomain.only": {
+     "type": "bool",
+     "trust": true
+    },
+    "ownDomain.web": {
+     "type": "strings",
+     "pattern": "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",
+     "maxItems": 8,
+     "trust": true
+    },
+    "pageindex.enabled": {
+     "type": "bool"
+    },
+    "pageindex.replicas": {
+     "type": "int",
+     "min": 1,
+     "max": 3
+    },
+    "secrets.agentEnv": {
+     "type": "enum",
+     "values": [
+      "cell-agent-env",
+      ""
+     ]
+    },
+    "secrets.apiEnv": {
+     "type": "enum",
+     "values": [
+      "cell-api-env",
+      ""
+     ]
+    },
+    "secrets.data": {
+     "type": "enum",
+     "values": [
+      "cell-data",
+      ""
+     ]
+    },
+    "secrets.irisWebEnv": {
+     "type": "enum",
+     "values": [
+      "cell-iris-web-env",
+      ""
+     ]
+    },
+    "secrets.pageindexEnv": {
+     "type": "enum",
+     "values": [
+      "cell-pageindex-env",
+      ""
+     ]
+    },
+    "secrets.workerEnv": {
+     "type": "enum",
+     "values": [
+      "cell-worker-env",
+      ""
+     ]
+    },
+    "signIn.accountUrl": {
+     "pattern": "https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?",
+     "trust": true,
+     "type": "string"
+    },
+    "signIn.clientId": {
+     "pattern": "cell-[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?",
+     "trust": true,
+     "type": "string"
+    },
+    "signIn.jwksUrl": {
+     "pattern": "https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?",
+     "trust": true,
+     "type": "string"
+    },
+    "signIn.redirectUri": {
+     "pattern": "https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?",
+     "trust": true,
+     "type": "string"
+    },
+    "signIn.tokenUrl": {
+     "pattern": "https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?",
+     "trust": true,
+     "type": "string"
+    },
+    "valkey.mode": {
+     "required": true,
+     "trust": true,
+     "type": "enum",
+     "values": [
+      "in-cell"
+     ]
+    },
+    "worker.enabled": {
+     "type": "bool"
+    },
+    "worker.storage": {
+     "pattern": "[1-9][0-9]{0,4}Gi",
+     "type": "string"
+    },
+    "worker.storageClassName": {
+     "type": "const",
+     "value": ""
+    },
+    "workloadIdentity.apiRoleArn": {
+     "pattern": "arn:aws:iam::__DIOLOG_ACCOUNT__:role/diolog-cell-[a-z0-9-]{1,64}",
+     "trust": true,
+     "type": "string"
+    },
+    "workloadIdentity.bedrockProfileArn": {
+     "pattern": "arn:aws:bedrock:[a-z0-9-]+:__DIOLOG_ACCOUNT__:application-inference-profile/[a-z0-9]{1,64}",
+     "trust": true,
+     "type": "string"
+    },
+    "workloadIdentity.bedrockRoleArn": {
+     "pattern": "arn:aws:iam::__DIOLOG_ACCOUNT__:role/diolog-cell-[a-z0-9-]{1,64}",
+     "trust": true,
+     "type": "string"
+    },
+    "workloadIdentity.publishIssuerKeys": {
+     "type": "bool"
+    }
+   }
+  },
+  "data": {
+   "fields": {
+    "cell.id": {
+     "equals": "cell",
+     "pattern": "[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?",
+     "required": true,
+     "trust": true,
+     "type": "string"
+    },
+    "images.keyBroker": {
+     "node": "image:key-broker",
+     "pattern": "",
+     "type": "string"
+    },
+    "images.mongoKeys": {
+     "node": "image:mongo-keys",
+     "pattern": "",
+     "type": "string"
+    },
+    "images.pullPolicy": {
+     "node": "const:Never",
+     "pattern": "",
+     "type": "string"
+    },
+    "keyBroker.enabled": {
+     "required": true,
+     "trust": true,
+     "type": "const",
+     "value": true
+    },
+    "keyBroker.custody": {
+     "type": "enum",
+     "values": [
+      "kms",
+      "held"
+     ],
+     "trust": true
+    },
+    "keyBroker.keyArn": {
+     "equals": "contentKey",
+     "pattern": "arn:aws:kms:[a-z0-9-]+:\\d{12}:key/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+     "trust": true,
+     "type": "string"
+    },
+    "keyBroker.region": {
+     "pattern": "[a-z]{2}-[a-z]+-[0-9]",
+     "required": true,
+     "trust": true,
+     "type": "string"
+    },
+    "keyBroker.holderPeers": {
+     "type": "strings",
+     "maxItems": 4,
+     "pattern": "https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?:8444"
+    },
+    "keyBroker.modelRegions": {
+     "type": "strings",
+     "maxItems": 8,
+     "pattern": "[a-z]{2}-[a-z]+-[0-9]",
+     "trust": true
+    },
+    "mongo.mode": {
+     "required": true,
+     "trust": true,
+     "type": "enum",
+     "values": [
+      "percona",
+      "statefulset"
+     ]
+    },
+    "mongo.pageindex": {
+     "type": "bool"
+    },
+    "mongo.auditLog": {
+     "type": "const",
+     "value": true
+    },
+    "mongo.percona.antiAffinityTopologyKey": {
+     "type": "enum",
+     "values": [
+      "none",
+      "kubernetes.io/hostname"
+     ]
+    },
+    "mongo.percona.backup.bucket": {
+     "pattern": "[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
+     "trust": true,
+     "type": "string"
+    },
+    "mongo.percona.backup.image": {
+     "type": "string",
+     "pattern": "",
+     "node": "image:percona-backup-mongodb"
+    },
+    "mongo.percona.backup.prefix": {
+     "equals": "cell",
+     "pattern": "[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?",
+     "trust": true,
+     "type": "string"
+    },
+    "mongo.percona.backup.region": {
+     "pattern": "[a-z]{2}-[a-z]+-[0-9]",
+     "trust": true,
+     "type": "string"
+    },
+    "mongo.percona.crVersion": {
+     "pattern": "[0-9]+\\.[0-9]+\\.[0-9]+",
+     "type": "string"
+    },
+    "mongo.percona.image": {
+     "type": "string",
+     "pattern": "",
+     "node": "image:percona-server-mongodb"
+    },
+    "mongo.percona.size": {
+     "max": 7,
+     "min": 1,
+     "type": "int"
+    },
+    "mongo.storage": {
+     "pattern": "[1-9][0-9]{0,4}Gi",
+     "type": "string"
+    },
+    "mongo.storageClassName": {
+     "type": "const",
+     "value": ""
+    },
+    "secrets.data": {
+     "type": "const",
+     "value": "cell-data"
+    },
+    "valkey.image": {
+     "type": "string",
+     "pattern": "",
+     "node": "image:valkey"
+    },
+    "valkey.mode": {
+     "required": true,
+     "trust": true,
+     "type": "enum",
+     "values": [
+      "in-cell"
+     ]
+    },
+    "workloadIdentity.backupRoleArn": {
+     "pattern": "arn:aws:iam::__DIOLOG_ACCOUNT__:role/diolog-cell-[a-z0-9-]{1,64}",
+     "trust": true,
+     "type": "string"
+    }
+   }
+  }
+ },
+ "v": 1
+}

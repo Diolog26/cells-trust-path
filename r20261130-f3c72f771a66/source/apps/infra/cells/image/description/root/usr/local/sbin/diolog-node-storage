@@ -1,0 +1,42 @@
+#!/bin/bash
+# Prepares a sealed cell node's two kinds of disk at every boot, before k3s starts.
+#
+# The root file system is read-only and its writes are lost at restart, which keeps the node's measurements valid
+# (docs.aws.amazon.com/AWSEC2/latest/UserGuide/attestable-ami.html). What k3s and containerd write (the cluster's
+# objects, its Secrets, container layers) must not outlive a boot either: kept on a volume encrypted with Diolog's key,
+# it could be edited offline to add a workload at the next boot. So it goes on the scratch volume, formatted afresh
+# every boot under a key made here and never written down.
+#
+# The data volume is opened later, by diolog-node-data, once the node is bound: its key comes from KMS only to this
+# node's attestation, which has to include the binding.
+set -euo pipefail
+
+SCRATCH=/dev/disk/by-diolog/scratch
+DATA=/dev/disk/by-diolog/data
+
+# EBS volumes appear as NVMe devices; amazon-ec2-utils' udev rules link each to the name the cluster stack attached it
+# as: the scratch volume at /dev/sdg, the data volume at /dev/sdf.
+mkdir -p /dev/disk/by-diolog
+# The scratch volume comes with the instance. The data volume is attached after it, and a node replaced by a new image
+# gets it only once the old node has stopped and let it go (cluster.ts), which took over a minute on the demo cell on
+# 30 November 2026, so it is waited for up to 15 minutes rather than failing the boot.
+for _ in $(seq 1 60); do
+  [ -b /dev/sdg ] && break
+  sleep 1
+done
+for _ in $(seq 1 900); do
+  [ -b /dev/sdf ] && break
+  sleep 1
+done
+[ -b /dev/sdg ] || { echo "diolog-node-storage: no scratch volume (/dev/sdg)" >&2; exit 1; }
+[ -b /dev/sdf ] || { echo "diolog-node-storage: no data volume (/dev/sdf)" >&2; exit 1; }
+ln -sf "$(readlink -f /dev/sdg)" "$SCRATCH"; ln -sf "$(readlink -f /dev/sdf)" "$DATA"
+
+# Scratch: a fresh key from the kernel's generator, held only by dm-crypt in memory.
+key=$(mktemp -p /run); chmod 0600 "$key"
+head -c 64 /dev/urandom > "$key"
+cryptsetup open --type plain --cipher aes-xts-plain64 --key-size 512 --key-file "$key" "$SCRATCH" diolog-scratch
+shred -u "$key"
+mkfs.xfs -f -q /dev/mapper/diolog-scratch
+mkdir -p /var/lib/rancher
+mount -o nosuid,nodev /dev/mapper/diolog-scratch /var/lib/rancher

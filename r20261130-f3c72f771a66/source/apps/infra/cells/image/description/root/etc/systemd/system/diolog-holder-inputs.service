@@ -1,0 +1,20 @@
+[Unit]
+Description=Diolog cell: the cell's custody, and the host holder's inputs, from the verified settings before the data volume
+Documentation=file:///usr/local/sbin/diolog-node-agent
+Requires=diolog-node-role.service diolog-node-bind.service
+# The node and the keeper only: the query node serves no company and has no custody to decide.
+ConditionPathExists=!/run/diolog/node-role/query
+After=diolog-node-role.service diolog-node-bind.service network-online.target
+Wants=network-online.target
+Before=diolog-holder.service diolog-node-data.service diolog-node-secrets.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Nothing that opens a key starts until this has read the custody from a verified document, so it retries rather than
+# failing the boot: a node that cannot reach the settings yet waits, and never guesses its custody.
+TimeoutStartSec=0
+ExecStart=/bin/sh -c 'until /usr/local/sbin/diolog-node-agent holder-inputs; do sleep 30; done'
+
+[Install]
+WantedBy=multi-user.target

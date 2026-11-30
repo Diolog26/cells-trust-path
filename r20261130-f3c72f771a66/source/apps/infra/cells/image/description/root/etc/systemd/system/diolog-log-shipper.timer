@@ -1,0 +1,11 @@
+[Unit]
+ConditionPathExists=/run/diolog/node-role/node
+Description=Diolog cell: send the pods' declared events every 30 seconds
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

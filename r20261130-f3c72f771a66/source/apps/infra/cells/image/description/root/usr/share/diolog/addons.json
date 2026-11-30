@@ -1,0 +1,60 @@
+{
+ "about": "The cluster add-ons a sealed node installs from the image (diolog-node-agent render_addons): each upstream chart at its pinned version (builder/tools.json upstream), with these values only. A settings document cannot change them.",
+ "charts": {
+  "cert-manager": {
+   "namespace": "cert-manager",
+   "values": {
+    "crds": {
+     "enabled": true,
+     "keep": true
+    },
+    "image": {
+     "repository": "@repository:cert-manager-controller",
+     "digest": "@digest:cert-manager-controller",
+     "pullPolicy": "Never"
+    },
+    "webhook": {
+     "image": {
+      "repository": "@repository:cert-manager-webhook",
+      "digest": "@digest:cert-manager-webhook",
+      "pullPolicy": "Never"
+     }
+    },
+    "cainjector": {
+     "image": {
+      "repository": "@repository:cert-manager-cainjector",
+      "digest": "@digest:cert-manager-cainjector",
+      "pullPolicy": "Never"
+     }
+    },
+    "acmesolver": {
+     "image": {
+      "repository": "@repository:cert-manager-acmesolver",
+      "digest": "@digest:cert-manager-acmesolver"
+     }
+    },
+    "startupapicheck": {
+     "image": {
+      "repository": "@repository:cert-manager-startupapicheck",
+      "digest": "@digest:cert-manager-startupapicheck",
+      "pullPolicy": "Never"
+     }
+    },
+    "prometheus": {
+     "enabled": false
+    }
+   }
+  },
+  "psmdb-operator": {
+   "namespace": "@cell-namespace",
+   "values": {
+    "image": {
+     "repository": "@repository:psmdb-operator",
+     "tag": "@tag-and-digest:psmdb-operator",
+     "pullPolicy": "Never"
+    },
+    "disableTelemetry": true
+   }
+  }
+ }
+}

@@ -1,0 +1,15 @@
+[Unit]
+Description=Diolog cell: this instance's role (the cell's node or the company's keeper) from its instance type
+Documentation=file:///usr/local/sbin/diolog-node-role
+After=network-online.target
+Wants=network-online.target
+Before=diolog-node-storage.service diolog-node-bind.service diolog-k3s.service diolog-keeper.service
+ConditionVirtualization=!container
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/diolog-node-role
+
+[Install]
+WantedBy=multi-user.target
